@@ -7,8 +7,24 @@
   const landingSpeedLimit = 1.28;
   const deliveryAnimationDuration = 1050;
   const flightDuration = 120000;
+  const requiredDeliveries = 2;
+  const GAME_STATE = Object.freeze({
+    READY: "ready",
+    PLAYING: "playing",
+    PAUSED: "paused",
+    WON: "won",
+    LOST: "lost"
+  });
+  const allowedTransitions = {
+    ready: ["playing"],
+    playing: ["paused", "won", "lost"],
+    paused: ["playing"],
+    won: ["playing"],
+    lost: ["playing"]
+  };
   const $ = (selector) => document.querySelector(selector);
   const scoreEl = $("#score");
+  const scoreCaptionEl = $("#score-caption");
   const remainingTimeEl = $("#remaining-time");
   const timerCardEl = $("#timer-card");
   const heartsEl = $("#hearts");
@@ -55,7 +71,7 @@
     { type: "suspended", x: 700, y: 215, width: 68, height: 50 },
     { type: "barrier", x: 230, y: 325, width: 64, height: 14 }
   ];
-  let state = "ready";
+  let state = GAME_STATE.READY;
   let passengerOnBoard = false;
   let score = 0;
   let remainingTime = flightDuration;
@@ -97,6 +113,14 @@
   }
 
   function updateObjectiveText() {
+    if (state === GAME_STATE.WON) {
+      objectiveEl.textContent = "All passenger deliveries complete";
+      return;
+    }
+    if (state === GAME_STATE.LOST) {
+      objectiveEl.textContent = `Flight over - ${score} of ${requiredDeliveries} deliveries complete`;
+      return;
+    }
     if (!interactionPlatform) {
       objectiveEl.textContent = passengerOnBoard
         ? `Deliver your passenger to ${destination.name}`
@@ -123,7 +147,7 @@
   }
 
   function updateInteractionPrompt() {
-    const inPickupZone = state === "playing" && !passengerOnBoard && interactionPlatform === pickup;
+    const inPickupZone = state === GAME_STATE.PLAYING && !passengerOnBoard && interactionPlatform === pickup;
     if (!inPickupZone) {
       interactionPromptEl.classList.add("hidden");
       return;
@@ -140,32 +164,48 @@
   }
 
   function updateRouteUI() {
+    const flightWon = state === GAME_STATE.WON;
     pickupNameEl.textContent = pickup.name;
     destinationNameEl.textContent = destination.name;
     scoreEl.textContent = String(score);
-    $("#route-number").textContent = `LEVEL ${String(routeIndex + 1).padStart(2, "0")}`;
-    pickupStateEl.textContent = passengerOnBoard ? "ON BOARD" : "WAITING";
+    scoreCaptionEl.textContent = `${score} of ${requiredDeliveries} deliveries complete`;
+    const level = flightWon ? Math.max(1, routeIndex) : routeIndex + 1;
+    $("#route-number").textContent = `LEVEL ${String(level).padStart(2, "0")}`;
+    pickupStateEl.textContent = flightWon ? "DONE" : passengerOnBoard ? "ON BOARD" : "WAITING";
     pickupStateEl.classList.toggle("destination-state", passengerOnBoard);
-    destinationStateEl.textContent = passengerOnBoard ? "DROP OFF" : "NEXT";
-    passengerCardEl.querySelector("small").textContent = passengerOnBoard ? "Enjoying the ride!" : "Ready when you are";
-    passengerCardEl.querySelector(".passenger-heart").textContent = passengerOnBoard ? "♥" : "♡";
-    progressCaptionEl.textContent = passengerOnBoard ? "En route to drop-off" : "Pickup needed";
-    progressFillEl.style.width = passengerOnBoard ? "50%" : "0%";
-    progressTrackEl.setAttribute("aria-valuenow", passengerOnBoard ? "1" : "0");
-    progressTrackEl.setAttribute("aria-valuetext", passengerOnBoard ? "Passenger aboard; deliver passenger" : "Pickup passenger");
-    pickupStepEl.classList.toggle("is-current", !passengerOnBoard);
-    pickupStepEl.classList.toggle("is-complete", passengerOnBoard);
-    deliveryStepEl.classList.toggle("is-current", passengerOnBoard);
+    destinationStateEl.textContent = flightWon ? "DONE" : passengerOnBoard ? "DROP OFF" : "NEXT";
+    passengerCardEl.querySelector("small").textContent = flightWon ? "All passengers delivered!" : passengerOnBoard ? "Enjoying the ride!" : "Ready when you are";
+    passengerCardEl.querySelector(".passenger-heart").textContent = passengerOnBoard || flightWon ? "♥" : "♡";
+    progressCaptionEl.textContent = flightWon ? "All deliveries complete" : passengerOnBoard ? "En route to drop-off" : "Pickup needed";
+    progressFillEl.style.width = flightWon ? "100%" : passengerOnBoard ? "50%" : "0%";
+    progressTrackEl.setAttribute("aria-valuenow", flightWon ? "2" : passengerOnBoard ? "1" : "0");
+    progressTrackEl.setAttribute("aria-valuetext", flightWon ? "All delivery objectives complete" : passengerOnBoard ? "Passenger aboard; deliver passenger" : "Pickup passenger");
+    pickupStepEl.classList.toggle("is-current", !flightWon && !passengerOnBoard);
+    pickupStepEl.classList.toggle("is-complete", flightWon || passengerOnBoard);
+    deliveryStepEl.classList.toggle("is-current", !flightWon && passengerOnBoard);
+    deliveryStepEl.classList.toggle("is-complete", flightWon);
     updateTimerUI();
     updateObjectiveText();
-    $("#canvas-hint").innerHTML = state === "playing" ? '<span class="hint-key">SPACE</span> gentle boost' : '<span class="hint-key">SPACE</span> gentle boost';
+    $("#canvas-hint").innerHTML = '<span class="hint-key">SPACE</span> gentle boost';
     const hearts = [...heartsEl.children];
     hearts.forEach((heart, index) => heart.classList.toggle("empty", index >= comfort));
     heartsEl.setAttribute("aria-label", `${comfort} of 3 flight comfort hearts remaining`);
   }
 
+  function transitionTo(nextState) {
+    if (state !== nextState && !allowedTransitions[state].includes(nextState)) {
+      throw new Error(`Invalid game state transition: ${state} -> ${nextState}`);
+    }
+
+    state = nextState;
+    $("#start-overlay").classList.toggle("hidden", state !== GAME_STATE.READY);
+    $("#end-overlay").classList.toggle("hidden", state !== GAME_STATE.WON && state !== GAME_STATE.LOST);
+    $("#pause-indicator").classList.toggle("hidden", state !== GAME_STATE.PAUSED);
+    updateObjectiveText();
+    updateInteractionPrompt();
+  }
+
   function newFlight() {
-    state = "playing";
     passengerOnBoard = false;
     score = 0;
     remainingTime = flightDuration;
@@ -183,39 +223,38 @@
     taxi.invulnerable = 0;
     keys.clear();
     touchKeys.clear();
-    $("#start-overlay").classList.add("hidden");
-    $("#end-overlay").classList.add("hidden");
-    $("#pause-indicator").classList.add("hidden");
+    transitionTo(GAME_STATE.PLAYING);
     setToast("Welcome aboard, captain!", 2400);
     updateRouteUI();
     updateInteractionPrompt();
   }
 
-  function endFlight(won, reason = "comfort") {
-    state = "ended";
+  function finishFlight(outcome, reason = "comfort") {
+    if (outcome !== GAME_STATE.WON && outcome !== GAME_STATE.LOST) {
+      throw new Error(`Invalid flight outcome: ${outcome}`);
+    }
+
+    const won = outcome === GAME_STATE.WON;
+    transitionTo(outcome);
     $("#end-icon").textContent = won ? "🌤️" : reason === "time" ? "⏱️" : "🛟";
     $("#end-eyebrow").textContent = won ? "NICE FLYING" : reason === "time" ? "TIME’S UP" : "TIME FOR A SOFT LANDING";
     $("#end-title").textContent = won ? "A lovely trip!" : reason === "time" ? "Your flight time ran out." : "Let’s try that again.";
     $("#end-copy").textContent = won
-      ? `You made ${score} ${score === 1 ? "star" : "stars"} and brought every passenger home.`
+      ? `You completed all ${requiredDeliveries} passenger deliveries with ${score} stars.`
       : reason === "time"
-        ? `You delivered ${score} ${score === 1 ? "passenger" : "passengers"}. Fly again to beat the clock.`
-        : "A few too many bumps! Your passengers are safe and sound.";
-    $("#end-overlay").classList.remove("hidden");
-    updateInteractionPrompt();
+        ? `You completed ${score} of ${requiredDeliveries} deliveries. Fly again to beat the clock.`
+        : `You completed ${score} of ${requiredDeliveries} deliveries. Your passengers are safe and sound.`;
+    updateRouteUI();
   }
 
   function togglePause() {
-    if (state === "playing") {
-      state = "paused";
-      $("#pause-indicator").classList.remove("hidden");
+    if (state === GAME_STATE.PLAYING) {
+      transitionTo(GAME_STATE.PAUSED);
       keys.clear();
       touchKeys.clear();
-    } else if (state === "paused") {
-      state = "playing";
-      $("#pause-indicator").classList.add("hidden");
+    } else if (state === GAME_STATE.PAUSED) {
+      transitionTo(GAME_STATE.PLAYING);
     }
-    updateInteractionPrompt();
   }
 
   function active(name) {
@@ -319,6 +358,10 @@
       setToast("Passenger delivered! +1 star", 2300);
       playChime(880);
       passengerOnBoard = false;
+      if (score >= requiredDeliveries) {
+        finishFlight(GAME_STATE.WON);
+        return;
+      }
       pickup = destination;
       let nextIndex = (platforms.indexOf(destination) + 2 + routeIndex) % platforms.length;
       if (platforms[nextIndex] === pickup) nextIndex = (nextIndex + 1) % platforms.length;
@@ -328,7 +371,7 @@
   }
 
   function tryPickupPassenger() {
-    if (state !== "playing" || passengerOnBoard || interactionPlatform !== pickup || !approachPlatform(pickup)) return;
+    if (state !== GAME_STATE.PLAYING || passengerOnBoard || interactionPlatform !== pickup || !approachPlatform(pickup)) return;
     passengerOnBoard = true;
     setToast("Passenger aboard! Off to " + destination.name + "!", 2600);
     playChime(740);
@@ -337,11 +380,11 @@
   }
 
   function update(delta) {
-    if (state !== "playing") return;
+    if (state !== GAME_STATE.PLAYING) return;
     remainingTime = Math.max(0, remainingTime - delta);
     updateTimerUI();
     if (remainingTime === 0) {
-      endFlight(false, "time");
+      finishFlight(score >= requiredDeliveries ? GAME_STATE.WON : GAME_STATE.LOST, "time");
       return;
     }
     const dt = Math.min(delta, 34) / 16.667;
@@ -411,12 +454,13 @@
           playChime(260);
           heartsEl.children[Math.max(0, comfort)].classList.add("empty");
           if (comfort <= 0) {
-            endFlight(false);
+            finishFlight(GAME_STATE.LOST);
           }
           break;
         }
       }
     }
+    if (state !== GAME_STATE.PLAYING) return;
     updatePlatformInteraction();
     handleLanding();
     updateInteractionPrompt();
@@ -1003,7 +1047,7 @@
   }
 
   function drawToast() {
-    if (!toast || worldTime > toastUntil || state !== "playing") return;
+    if (!toast || worldTime > toastUntil || state !== GAME_STATE.PLAYING) return;
     ctx.save();
     ctx.font = "700 13px 'DM Sans', sans-serif";
     const width = ctx.measureText(toast).width + 30;
@@ -1034,7 +1078,7 @@
     drawTaxi();
     drawDeliveryEffect();
     drawToast();
-    if (state === "paused") {
+    if (state === GAME_STATE.PAUSED) {
       ctx.fillStyle = "rgba(246,252,253,.28)";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
@@ -1063,7 +1107,7 @@
       event.preventDefault();
       tryPickupPassenger();
     }
-    if (event.code === "Enter" && (state === "ready" || state === "ended")) newFlight();
+    if (event.code === "Enter" && (state === GAME_STATE.READY || state === GAME_STATE.WON || state === GAME_STATE.LOST)) newFlight();
   });
   window.addEventListener("keyup", (event) => {
     if (keyMap[event.code]) keys.delete(keyMap[event.code]);
