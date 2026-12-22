@@ -14,7 +14,7 @@
   const names = ["Lemon Drop", "Cloudberry", "Mango Isle", "Puffin Point", "Sunbeam Bay", "Dewdrop Dock", "Peachy Peak"];
   const keys = new Set();
   const touchKeys = new Set();
-  const taxi = { x: 147, y: 243, vx: 0, vy: 0, angle: 0, bob: 0, invulnerable: 0 };
+  const taxi = { x: 147, y: 243, vx: 0, vy: 0, angle: 0, bob: 0, facing: 1, invulnerable: 0 };
   const platforms = [
     { x: 105, y: 377, name: "Lemon Drop", color: "#f7c96b", size: 1.03 },
     { x: 811, y: 340, name: "Cloudberry", color: "#81d0a6", size: 1.05 },
@@ -187,12 +187,18 @@
     if (active("right")) ax += .15;
     if (active("up")) ay -= .15;
     if (active("down")) ay += .15;
+    const inputMagnitude = Math.hypot(ax, ay);
+    if (inputMagnitude > .15) {
+      ax *= .15 / inputMagnitude;
+      ay *= .15 / inputMagnitude;
+    }
     if (active("boost")) {
       ax *= 1.43;
       ay *= 1.43;
     }
     taxi.vx = (taxi.vx + ax * dt) * Math.pow(.982, dt);
     taxi.vy = (taxi.vy + ay * dt) * Math.pow(.982, dt);
+    if (Math.abs(taxi.vx) > .12) taxi.facing = Math.sign(taxi.vx);
     const maxSpeed = active("boost") ? 3.65 : 2.95;
     const speed = Math.hypot(taxi.vx, taxi.vy);
     if (speed > maxSpeed) {
@@ -203,15 +209,22 @@
     taxi.y += taxi.vy * dt;
     taxi.bob += delta * .006;
     taxi.invulnerable = Math.max(0, taxi.invulnerable - delta);
-    taxi.angle += (Math.max(-.35, Math.min(.35, taxi.vy * .1)) - taxi.angle) * .12 * dt;
+    const targetAngle = Math.max(-.35, Math.min(.35, taxi.vy * .1 - taxi.vx * .035));
+    taxi.angle += (targetAngle - taxi.angle) * .12 * dt;
 
-    if (taxi.x < playBounds.left || taxi.x > playBounds.right) {
-      taxi.x = Math.max(playBounds.left, Math.min(playBounds.right, taxi.x));
-      taxi.vx *= -.55;
+    if (taxi.x < playBounds.left) {
+      taxi.x = playBounds.left;
+      if (taxi.vx < 0) taxi.vx = 0;
+    } else if (taxi.x > playBounds.right) {
+      taxi.x = playBounds.right;
+      if (taxi.vx > 0) taxi.vx = 0;
     }
-    if (taxi.y < playBounds.top || taxi.y > playBounds.bottom) {
-      taxi.y = Math.max(playBounds.top, Math.min(playBounds.bottom, taxi.y));
-      taxi.vy *= -.55;
+    if (taxi.y < playBounds.top) {
+      taxi.y = playBounds.top;
+      if (taxi.vy < 0) taxi.vy = 0;
+    } else if (taxi.y > playBounds.bottom) {
+      taxi.y = playBounds.bottom;
+      if (taxi.vy > 0) taxi.vy = 0;
     }
     if (taxi.invulnerable <= 0) {
       for (const obstacle of obstacles) {
@@ -425,6 +438,7 @@
   function drawTaxi() {
     ctx.save();
     ctx.translate(taxi.x, taxi.y + Math.sin(taxi.bob) * .7);
+    ctx.scale(taxi.facing, 1);
     ctx.rotate(taxi.angle);
     if (taxi.invulnerable > 0 && Math.floor(worldTime / 110) % 2 === 0) ctx.globalAlpha = .45;
     ctx.fillStyle = "rgba(65,116,139,.15)";
