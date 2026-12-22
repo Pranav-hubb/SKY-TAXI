@@ -10,6 +10,7 @@ Open `index.html` in a modern browser. No install, build step, or network connec
 - Hold **Space** for a gentle boost.
 - Slow down in the marked pickup zone and press **E** when the prompt appears to board.
 - Press **P** to pause.
+- Complete as many passenger trips as you can before the two-minute flight timer runs out.
 - The footer identifies nearby platform interaction zones and returns to the route objective when you leave. Land slowly in the gold drop-off zone to deliver your passenger.
 - On touch screens, use the on-screen arrow buttons.
 

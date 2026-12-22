@@ -72,12 +72,23 @@
 
         <aside class="flight-panel" aria-label="Flight information">
           <div class="panel-top">
-            <div class="panel-label">FLIGHT DETAILS</div>
-            <div class="route-number" id="route-number">ROUTE 01</div>
+            <div class="panel-label">FLIGHT HUD</div>
+            <div class="route-number" id="route-number">LEVEL 01</div>
           </div>
           <div class="score-card">
-            <div class="score-top"><span>FARES EARNED</span><span class="coin" aria-hidden="true">✦</span></div>
-            <div class="score-value"><span id="score">0</span><small>stars</small></div>
+            <div class="score-metrics">
+              <div>
+                <div class="hud-metric-label"><span class="coin" aria-hidden="true">✦</span> SCORE</div>
+                <div class="score-value"><span id="score">0</span><small>stars</small></div>
+              </div>
+              <div class="timer-metric" id="timer-card">
+                <div class="hud-metric-label">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l3 2M9 2h6"></path></svg>
+                  TIME LEFT
+                </div>
+                <div class="timer-value" id="remaining-time" role="timer" aria-label="2 minutes remaining" aria-live="off">02:00</div>
+              </div>
+            </div>
             <div class="score-caption">Every happy landing counts</div>
           </div>
           <div class="route-card">
@@ -92,6 +103,19 @@
               <div class="stop-marker destination-marker"><span></span></div>
               <div class="stop-info"><span class="stop-label">DROP OFF</span><strong id="destination-name">Cloudberry</strong></div>
               <span class="stop-state destination-state" id="destination-state">NEXT</span>
+            </div>
+            <div class="delivery-progress">
+              <div class="progress-heading">
+                <span>DELIVERY PROGRESS</span>
+                <span id="progress-caption">Pickup needed</span>
+              </div>
+              <div class="progress-track" id="progress-track" role="progressbar" aria-label="Current route delivery progress" aria-valuemin="0" aria-valuemax="2" aria-valuenow="0" aria-valuetext="Pickup passenger">
+                <span class="progress-fill" id="progress-fill"></span>
+              </div>
+              <div class="progress-steps" aria-hidden="true">
+                <span id="pickup-step" class="is-current">PICK UP</span>
+                <span id="delivery-step">DELIVER</span>
+              </div>
             </div>
             <div class="passenger-card" id="passenger-card">
               <span class="passenger-avatar" aria-hidden="true">🧑‍🚀</span>

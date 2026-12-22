@@ -6,8 +6,11 @@
   const landingRadius = 41;
   const landingSpeedLimit = 1.28;
   const deliveryAnimationDuration = 1050;
+  const flightDuration = 120000;
   const $ = (selector) => document.querySelector(selector);
   const scoreEl = $("#score");
+  const remainingTimeEl = $("#remaining-time");
+  const timerCardEl = $("#timer-card");
   const heartsEl = $("#hearts");
   const objectiveEl = $("#objective-text");
   const pickupNameEl = $("#pickup-name");
@@ -15,6 +18,11 @@
   const pickupStateEl = $("#pickup-state");
   const destinationStateEl = $("#destination-state");
   const passengerCardEl = $("#passenger-card");
+  const progressTrackEl = $("#progress-track");
+  const progressFillEl = $("#progress-fill");
+  const progressCaptionEl = $("#progress-caption");
+  const pickupStepEl = $("#pickup-step");
+  const deliveryStepEl = $("#delivery-step");
   const interactionPromptEl = $("#interaction-prompt");
   const names = ["Lemon Drop", "Cloudberry", "Mango Isle", "Puffin Point", "Sunbeam Bay", "Dewdrop Dock", "Peachy Peak"];
   const keys = new Set();
@@ -50,6 +58,7 @@
   let state = "ready";
   let passengerOnBoard = false;
   let score = 0;
+  let remainingTime = flightDuration;
   let comfort = 3;
   let routeIndex = 0;
   let pickup = platforms[0];
@@ -101,6 +110,18 @@
       : `${interactionPlatform.name} nearby - follow the marker to ${activeStop.name}`;
   }
 
+  function updateTimerUI() {
+    const totalSeconds = Math.ceil(remainingTime / 1000);
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    const display = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+    if (remainingTimeEl.textContent !== display) {
+      remainingTimeEl.textContent = display;
+      remainingTimeEl.setAttribute("aria-label", `${minutes} minute${minutes === 1 ? "" : "s"} ${seconds} second${seconds === 1 ? "" : "s"} remaining`);
+    }
+    timerCardEl.classList.toggle("urgent", remainingTime <= 30000);
+  }
+
   function updateInteractionPrompt() {
     const inPickupZone = state === "playing" && !passengerOnBoard && interactionPlatform === pickup;
     if (!inPickupZone) {
@@ -122,12 +143,20 @@
     pickupNameEl.textContent = pickup.name;
     destinationNameEl.textContent = destination.name;
     scoreEl.textContent = String(score);
-    $("#route-number").textContent = `ROUTE ${String(routeIndex + 1).padStart(2, "0")}`;
+    $("#route-number").textContent = `LEVEL ${String(routeIndex + 1).padStart(2, "0")}`;
     pickupStateEl.textContent = passengerOnBoard ? "ON BOARD" : "WAITING";
     pickupStateEl.classList.toggle("destination-state", passengerOnBoard);
     destinationStateEl.textContent = passengerOnBoard ? "DROP OFF" : "NEXT";
     passengerCardEl.querySelector("small").textContent = passengerOnBoard ? "Enjoying the ride!" : "Ready when you are";
     passengerCardEl.querySelector(".passenger-heart").textContent = passengerOnBoard ? "♥" : "♡";
+    progressCaptionEl.textContent = passengerOnBoard ? "En route to drop-off" : "Pickup needed";
+    progressFillEl.style.width = passengerOnBoard ? "50%" : "0%";
+    progressTrackEl.setAttribute("aria-valuenow", passengerOnBoard ? "1" : "0");
+    progressTrackEl.setAttribute("aria-valuetext", passengerOnBoard ? "Passenger aboard; deliver passenger" : "Pickup passenger");
+    pickupStepEl.classList.toggle("is-current", !passengerOnBoard);
+    pickupStepEl.classList.toggle("is-complete", passengerOnBoard);
+    deliveryStepEl.classList.toggle("is-current", passengerOnBoard);
+    updateTimerUI();
     updateObjectiveText();
     $("#canvas-hint").innerHTML = state === "playing" ? '<span class="hint-key">SPACE</span> gentle boost' : '<span class="hint-key">SPACE</span> gentle boost';
     const hearts = [...heartsEl.children];
@@ -139,6 +168,7 @@
     state = "playing";
     passengerOnBoard = false;
     score = 0;
+    remainingTime = flightDuration;
     comfort = 3;
     routeIndex = 0;
     pickup = platforms[0];
@@ -161,12 +191,16 @@
     updateInteractionPrompt();
   }
 
-  function endFlight(won) {
+  function endFlight(won, reason = "comfort") {
     state = "ended";
-    $("#end-icon").textContent = won ? "🌤️" : "🛟";
-    $("#end-eyebrow").textContent = won ? "NICE FLYING" : "TIME FOR A SOFT LANDING";
-    $("#end-title").textContent = won ? "A lovely trip!" : "Let’s try that again.";
-    $("#end-copy").textContent = won ? `You made ${score} ${score === 1 ? "star" : "stars"} and brought every passenger home.` : "A few too many bumps! Your passengers are safe and sound.";
+    $("#end-icon").textContent = won ? "🌤️" : reason === "time" ? "⏱️" : "🛟";
+    $("#end-eyebrow").textContent = won ? "NICE FLYING" : reason === "time" ? "TIME’S UP" : "TIME FOR A SOFT LANDING";
+    $("#end-title").textContent = won ? "A lovely trip!" : reason === "time" ? "Your flight time ran out." : "Let’s try that again.";
+    $("#end-copy").textContent = won
+      ? `You made ${score} ${score === 1 ? "star" : "stars"} and brought every passenger home.`
+      : reason === "time"
+        ? `You delivered ${score} ${score === 1 ? "passenger" : "passengers"}. Fly again to beat the clock.`
+        : "A few too many bumps! Your passengers are safe and sound.";
     $("#end-overlay").classList.remove("hidden");
     updateInteractionPrompt();
   }
@@ -304,6 +338,12 @@
 
   function update(delta) {
     if (state !== "playing") return;
+    remainingTime = Math.max(0, remainingTime - delta);
+    updateTimerUI();
+    if (remainingTime === 0) {
+      endFlight(false, "time");
+      return;
+    }
     const dt = Math.min(delta, 34) / 16.667;
     const previousX = taxi.x;
     const previousY = taxi.y;
