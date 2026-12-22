@@ -20,10 +20,10 @@
   });
   const allowedTransitions = {
     ready: ["playing"],
-    playing: ["paused", "won", "lost"],
-    paused: ["playing"],
+    playing: ["paused", "won", "lost", "ready"],
+    paused: ["playing", "ready"],
     won: ["playing", "ready"],
-    lost: ["playing"]
+    lost: ["playing", "ready"]
   };
   const level2UnlockKey = "skyTaxi.level2Unlocked";
   const $ = (selector) => document.querySelector(selector);
@@ -402,7 +402,8 @@
     updateInteractionPrompt();
   }
 
-  function newFlight(level = selectedLevel) {
+  function resetFlight(level) {
+    if (!levelRoutes[level]) throw new RangeError(`Unknown level: ${level}`);
     currentLevel = level;
     selectedLevel = level;
     flightDuration = levelFlightDurations[currentLevel];
@@ -425,10 +426,21 @@
     taxi.vx = 0;
     taxi.vy = 0;
     taxi.angle = 0;
+    taxi.bob = 0;
+    taxi.facing = 1;
     taxi.invulnerable = 0;
     worldTime = 0;
+    lastTime = 0;
+    toast = "";
+    toastUntil = 0;
     keys.clear();
     touchKeys.clear();
+    $("#completion-stats").classList.add("hidden");
+    $("#continue-button").classList.add("hidden");
+  }
+
+  function newFlight(level = selectedLevel) {
+    resetFlight(level);
     transitionTo(GAME_STATE.PLAYING);
     setToast("Welcome aboard, captain!", 2400);
     updateRouteUI();
@@ -459,6 +471,15 @@
         ? `You delivered ${score} of ${requiredDeliveries} ${passengerLabel}. Fly again to complete the route.`
         : `You delivered ${score} of ${requiredDeliveries} ${passengerLabel}. Your passenger is safe and sound.`;
     updateRouteUI();
+    $("#again-button").focus();
+  }
+
+  function returnToMainMenu() {
+    updateReadyScreen();
+    resetFlight(selectedLevel);
+    transitionTo(GAME_STATE.READY);
+    updateRouteUI();
+    $("#start-button").focus();
   }
 
   function continueToLevelSelect() {
@@ -467,8 +488,7 @@
       localStorage.setItem(level2UnlockKey, "true");
       level2Unlocked = true;
     }
-    updateReadyScreen();
-    transitionTo(GAME_STATE.READY);
+    returnToMainMenu();
   }
 
   function togglePause() {
@@ -1548,6 +1568,11 @@
   $("#again-button").addEventListener("click", () => newFlight());
   $("#continue-button").addEventListener("click", continueToLevelSelect);
   $("#restart-button").addEventListener("click", () => newFlight());
+  $("#home-button").addEventListener("click", (event) => {
+    event.preventDefault();
+    returnToMainMenu();
+  });
+  $("#end-menu-button").addEventListener("click", returnToMainMenu);
   $("#sound-button").addEventListener("click", () => {
     muted = !muted;
     $("#sound-button").setAttribute("aria-label", muted ? "Unmute sound" : "Mute sound");
@@ -1559,6 +1584,7 @@
   });
 
   updateReadyScreen();
+  resetFlight(selectedLevel);
   updateRouteUI();
   requestAnimationFrame(frame);
 })();

@@ -26,6 +26,7 @@ button { font: inherit; }
 .game-shell { max-width: 1450px; margin: 0 auto; padding: 0 56px 22px; }
 .topbar { height: 75px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(98,145,173,.12); }
 .brand { display: flex; align-items: center; gap: 9px; color: #28485f; text-decoration: none; font-family: Nunito, sans-serif; font-size: 23px; font-weight: 900; letter-spacing: -1.2px; }
+.brand:focus-visible { outline: 3px solid #f3bb64; outline-offset: 4px; border-radius: 4px; }
 .brand-mark { display: grid; width: 28px; height: 28px; place-items: center; border-radius: 9px 9px 9px 3px; background: #64cdb4; color: white; font-size: 17px; }
 .brand-light { color: #56b9a2; }
 .topbar-note { display: flex; align-items: center; gap: 9px; color: #8097a8; font-size: 12px; font-weight: 600; letter-spacing: .15px; }
@@ -67,7 +68,7 @@ h1 span { color: #55bda7; }
 .start-actions { display: flex; justify-content: center; gap: 8px; }
 .start-actions .secondary-button { min-width: 126px; padding: 9px 12px; }
 .end-actions { display: flex; justify-content: center; gap: 8px; margin-top: 13px; }
-.end-actions .primary-button, .end-actions .secondary-button { min-width: 126px; padding: 9px 12px; }
+.end-actions .primary-button, .end-actions .secondary-button { min-width: 0; flex: 1; padding: 9px 8px; }
 .secondary-button { border: 1px solid #dfeaed; border-radius: 10px; background: #f8fbfc; color: #607989; font-size: 11px; font-weight: 800; cursor: pointer; transition: background .16s ease, border-color .16s ease; }
 .secondary-button:hover { border-color: #c9dddf; background: #f0f8f8; }
 .completion-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 13px; padding: 10px; border: 1px solid #edf2f2; border-radius: 10px; background: #f8fbfb; }
