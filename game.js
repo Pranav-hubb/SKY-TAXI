@@ -33,7 +33,9 @@
   const tutorialStepsEl = $("#tutorial-steps");
   const level2NoticeEl = $("#level2-notice");
   const startButtonLabelEl = $("#start-button-label");
+  const replayLevel1ButtonEl = $("#replay-level1-button");
   const startNoteEl = $("#start-note");
+  const continueButtonLabelEl = $("#continue-button-label");
   const remainingTimeEl = $("#remaining-time");
   const timerCardEl = $("#timer-card");
   const heartsEl = $("#hearts");
@@ -62,6 +64,14 @@
     { x: 850, y: 132, name: "Dewdrop Dock", color: "#93c6b5", size: .88, landmark: "dock" },
     { x: 160, y: 132, name: "Peachy Peak", color: "#f4b77a", size: .9, landmark: "flag" }
   ];
+  const levelRoutes = {
+    1: { pickup: platforms[0], destination: platforms[1] },
+    2: { pickup: platforms[2], destination: platforms[5] }
+  };
+  const level2Hazards = [
+    { type: "drone", x: 770, y: 202, amplitudeX: 45, amplitudeY: 8, period: 14000, phase: 0, radius: 14 },
+    { type: "cloud", x: 730, y: 280, amplitudeX: 22, amplitudeY: 32, period: 18000, phase: Math.PI / 2, radius: 20 }
+  ];
   const clouds = [
     { x: 237, y: 91, s: .95, drift: 8, speed: .23 },
     { x: 471, y: 78, s: .72, drift: 12, speed: .31 },
@@ -82,6 +92,8 @@
   ];
   let state = GAME_STATE.READY;
   let level2Unlocked = localStorage.getItem(level2UnlockKey) === "true";
+  let selectedLevel = 1;
+  let currentLevel = 1;
   let passengerOnBoard = false;
   let score = 0;
   let remainingTime = flightDuration;
@@ -111,13 +123,15 @@
 
   function updateReadyScreen() {
     if (!level2Unlocked) return;
+    selectedLevel = 2;
     startEyebrowEl.textContent = "LEVEL 2 UNLOCKED";
-    startTitleEl.textContent = "Your next route awaits.";
-    startCopyEl.textContent = "Level 2 is unlocked. Its new route will be available in a future update; you can replay Level 1 anytime.";
+    startTitleEl.textContent = "A new route is ready.";
+    startCopyEl.textContent = "Pick up at Mango Isle, deliver to Dewdrop Dock, and steer around the moving hazards.";
     tutorialStepsEl.classList.add("hidden");
     level2NoticeEl.classList.remove("hidden");
-    startButtonLabelEl.textContent = "Replay Level 1";
-    startNoteEl.textContent = "Level 1 remains available.";
+    startButtonLabelEl.textContent = "Start Level 2";
+    replayLevel1ButtonEl.classList.remove("hidden");
+    startNoteEl.textContent = "The hazards follow slow, repeating paths.";
   }
 
   function playChime(frequency = 660) {
@@ -141,7 +155,7 @@
 
   function updateObjectiveText() {
     if (state === GAME_STATE.WON) {
-      objectiveEl.textContent = `Level 1 complete - delivered to ${destination.name}`;
+      objectiveEl.textContent = `Level ${currentLevel} complete - delivered to ${destination.name}`;
       return;
     }
     if (state === GAME_STATE.LOST) {
@@ -196,8 +210,8 @@
     destinationNameEl.textContent = destination.name;
     scoreEl.textContent = String(score);
     scoreCaptionEl.textContent = `${score} of ${requiredDeliveries} passenger ${requiredDeliveries === 1 ? "delivery" : "deliveries"} complete`;
-    const level = flightWon ? Math.max(1, routeIndex) : routeIndex + 1;
-    $("#route-number").textContent = `LEVEL ${String(level).padStart(2, "0")}`;
+    $("#route-number").textContent = `LEVEL ${String(currentLevel).padStart(2, "0")}`;
+    $("#route-title-text").textContent = currentLevel === 2 ? "LEVEL 2 ROUTE" : "TWO-STEP ROUTE";
     pickupStateEl.textContent = flightWon ? "DONE" : passengerOnBoard ? "ON BOARD" : "WAITING";
     pickupStateEl.classList.toggle("destination-state", passengerOnBoard);
     destinationStateEl.textContent = flightWon ? "DONE" : passengerOnBoard ? "DROP OFF" : "NEXT";
@@ -212,10 +226,14 @@
     deliveryStepEl.classList.toggle("is-current", !flightWon && passengerOnBoard);
     deliveryStepEl.classList.toggle("is-complete", flightWon);
     tutorialTipEl.textContent = flightWon
-      ? "Level 1 complete! You picked up and delivered your passenger."
+      ? `Level ${currentLevel} complete! You picked up and delivered your passenger.`
       : passengerOnBoard
-        ? `Step 2 of 2: Follow marker 2 to ${destination.name}. Fly above the obstacles, then land slowly to deliver.`
-        : `Step 1 of 2: Land at ${pickup.name} and press E to board. Steer with arrows or WASD.`;
+        ? currentLevel === 2
+          ? `Step 2 of 2: Follow marker 2 to ${destination.name}. Fly above the drone and land slowly.`
+          : `Step 2 of 2: Follow marker 2 to ${destination.name}. Fly above the obstacles, then land slowly to deliver.`
+        : currentLevel === 2
+          ? `Step 1 of 2: Land at ${pickup.name}, then press E. The drone sweeps slowly below your route.`
+          : `Step 1 of 2: Land at ${pickup.name} and press E to board. Steer with arrows or WASD.`;
     updateTimerUI();
     updateObjectiveText();
     $("#canvas-hint").innerHTML = '<span class="hint-key">SPACE</span> gentle boost';
@@ -237,14 +255,16 @@
     updateInteractionPrompt();
   }
 
-  function newFlight() {
+  function newFlight(level = selectedLevel) {
+    currentLevel = level;
+    selectedLevel = level;
     passengerOnBoard = false;
     score = 0;
     remainingTime = flightDuration;
     comfort = 3;
     routeIndex = 0;
-    pickup = platforms[0];
-    destination = platforms[1];
+    pickup = levelRoutes[currentLevel].pickup;
+    destination = levelRoutes[currentLevel].destination;
     interactionPlatform = null;
     deliveryEffect = null;
     taxi.x = pickup.x + 39;
@@ -253,6 +273,7 @@
     taxi.vy = 0;
     taxi.angle = 0;
     taxi.invulnerable = 0;
+    worldTime = 0;
     keys.clear();
     touchKeys.clear();
     transitionTo(GAME_STATE.PLAYING);
@@ -273,22 +294,25 @@
     $("#completion-score").textContent = `${score} ${score === 1 ? "star" : "stars"}`;
     $("#completion-time").textContent = formatClock((flightDuration - remainingTime) / 1000);
     $("#continue-button").classList.toggle("hidden", !won);
-    $("#again-button-label").textContent = won ? "Restart Level 1" : "Retry Level 1";
+    continueButtonLabelEl.textContent = currentLevel === 1 ? "Continue" : "Level Select";
+    $("#again-button-label").textContent = `${won ? "Restart" : "Retry"} Level ${currentLevel}`;
     $("#end-icon").textContent = won ? "🌤️" : reason === "time" ? "⏱️" : "🛟";
     $("#end-eyebrow").textContent = won ? "NICE FLYING" : reason === "time" ? "TIME’S UP" : "TIME FOR A SOFT LANDING";
-    $("#end-title").textContent = won ? "Level 1 complete!" : reason === "time" ? "Your flight time ran out." : "Let’s try that again.";
+    $("#end-title").textContent = won ? `Level ${currentLevel} complete!` : reason === "time" ? "Your flight time ran out." : "Let’s try that again.";
     $("#end-copy").textContent = won
-      ? `You completed Level 1 and delivered your passenger with ${score} star.`
+      ? `You completed Level ${currentLevel} and delivered your passenger with ${score} star.`
       : reason === "time"
         ? `You delivered ${score} of ${requiredDeliveries} ${passengerLabel}. Fly again to complete the route.`
         : `You delivered ${score} of ${requiredDeliveries} ${passengerLabel}. Your passenger is safe and sound.`;
     updateRouteUI();
   }
 
-  function continueToLevel2() {
+  function continueToLevelSelect() {
     if (state !== GAME_STATE.WON) return;
-    localStorage.setItem(level2UnlockKey, "true");
-    level2Unlocked = true;
+    if (currentLevel === 1) {
+      localStorage.setItem(level2UnlockKey, "true");
+      level2Unlocked = true;
+    }
     updateReadyScreen();
     transitionTo(GAME_STATE.READY);
   }
@@ -391,6 +415,48 @@
     return false;
   }
 
+  function getLevel2HazardPosition(hazard) {
+    const phase = worldTime / hazard.period * Math.PI * 2 + hazard.phase;
+    return {
+      x: hazard.x + Math.sin(phase) * hazard.amplitudeX,
+      y: hazard.y + Math.cos(phase) * hazard.amplitudeY
+    };
+  }
+
+  function registerAirborneHazardHit(message) {
+    comfort -= 1;
+    taxi.invulnerable = 1500;
+    taxi.vx *= -.68;
+    taxi.vy = Math.min(taxi.vy - 1.25, -1.6);
+    setToast(comfort > 0 ? message : "A little turbulence!", 1800);
+    playChime(260);
+    heartsEl.children[Math.max(0, comfort)].classList.add("empty");
+    heartsEl.setAttribute("aria-label", `${comfort} of 3 flight comfort hearts remaining`);
+    if (comfort <= 0) finishFlight(GAME_STATE.LOST);
+  }
+
+  function resolveAirborneHazardCollision() {
+    if (taxi.invulnerable > 0) return;
+
+    for (const obstacle of obstacles) {
+      const ox = obstacle.x + Math.sin(worldTime * .0007 + obstacle.phase) * 7;
+      const oy = obstacle.y + Math.cos(worldTime * .0008 + obstacle.phase) * 5;
+      if (Math.hypot(taxi.x - ox, taxi.y - oy) < obstacle.r + 15) {
+        registerAirborneHazardHit("Bumpy clouds! Take it easy.");
+        return;
+      }
+    }
+
+    if (currentLevel !== 2) return;
+    for (const hazard of level2Hazards) {
+      const position = getLevel2HazardPosition(hazard);
+      if (Math.hypot(taxi.x - position.x, taxi.y - position.y) < hazard.radius + 15) {
+        registerAirborneHazardHit("Watch the moving hazards! Find a clear path.");
+        return;
+      }
+    }
+  }
+
   function handleLanding() {
     if (passengerOnBoard && approachPlatform(destination)) {
       deliveryEffect = {
@@ -487,25 +553,7 @@
       if (taxi.vy > 0) taxi.vy = 0;
     }
     resolveStaticObstacleCollision(previousX, previousY, previousAngle);
-    if (taxi.invulnerable <= 0) {
-      for (const obstacle of obstacles) {
-        const ox = obstacle.x + Math.sin(worldTime * .0007 + obstacle.phase) * 7;
-        const oy = obstacle.y + Math.cos(worldTime * .0008 + obstacle.phase) * 5;
-        if (Math.hypot(taxi.x - ox, taxi.y - oy) < obstacle.r + 15) {
-          comfort -= 1;
-          taxi.invulnerable = 1500;
-          taxi.vx *= -.68;
-          taxi.vy = Math.min(taxi.vy - 1.25, -1.6);
-          setToast(comfort > 0 ? "Bumpy clouds! Take it easy." : "A little turbulence!", 1800);
-          playChime(260);
-          heartsEl.children[Math.max(0, comfort)].classList.add("empty");
-          if (comfort <= 0) {
-            finishFlight(GAME_STATE.LOST);
-          }
-          break;
-        }
-      }
-    }
+    resolveAirborneHazardCollision();
     if (state !== GAME_STATE.PLAYING) return;
     updatePlatformInteraction();
     handleLanding();
@@ -844,6 +892,76 @@
     ctx.restore();
   }
 
+  function drawLevel2Hazard(hazard) {
+    const position = getLevel2HazardPosition(hazard);
+    if (hazard.type === "cloud") {
+      drawCloud(position.x, position.y, .76, .96);
+      ctx.save();
+      ctx.fillStyle = "#efb95e";
+      ctx.beginPath();
+      ctx.arc(position.x + 19, position.y - 12, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 7px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("!", position.x + 19, position.y - 12);
+      ctx.restore();
+      return;
+    }
+
+    ctx.save();
+    ctx.translate(position.x, position.y);
+    ctx.rotate(Math.sin(worldTime * .0007 + hazard.phase) * .08);
+    ctx.strokeStyle = "#718b99";
+    ctx.lineWidth = 2;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-17, -3);
+    ctx.lineTo(-8, -1);
+    ctx.moveTo(8, -1);
+    ctx.lineTo(17, -3);
+    ctx.stroke();
+    for (const rotorX of [-17, 17]) {
+      ctx.save();
+      ctx.translate(rotorX, -3);
+      ctx.rotate(worldTime * .006);
+      ctx.beginPath();
+      ctx.moveTo(-6, 0);
+      ctx.lineTo(6, 0);
+      ctx.moveTo(0, -3);
+      ctx.lineTo(0, 3);
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.fillStyle = "#e99479";
+    roundRect(ctx, -10, -6, 20, 12, 5);
+    ctx.fill();
+    ctx.fillStyle = "#dff7f4";
+    roundRect(ctx, -4, -4, 8, 6, 2);
+    ctx.fill();
+    ctx.fillStyle = "#f4c767";
+    ctx.beginPath();
+    ctx.arc(8, 0, 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawLevel2Hazards() {
+    if (currentLevel !== 2) return;
+    ctx.save();
+    ctx.strokeStyle = "rgba(255,255,255,.45)";
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 6]);
+    for (const hazard of level2Hazards) {
+      ctx.beginPath();
+      ctx.ellipse(hazard.x, hazard.y, hazard.amplitudeX, hazard.amplitudeY, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+    for (const hazard of level2Hazards) drawLevel2Hazard(hazard);
+  }
+
   function drawStaticObstacle(obstacle) {
     ctx.save();
     if (obstacle.type === "rock") {
@@ -1121,6 +1239,7 @@
     }
     drawLandingLine();
     for (const obstacle of obstacles) drawObstacle(obstacle);
+    drawLevel2Hazards();
     for (const obstacle of staticObstacles) drawStaticObstacle(obstacle);
     drawTaxi();
     drawDeliveryEffect();
@@ -1175,10 +1294,11 @@
     button.addEventListener("pointercancel", release);
     button.addEventListener("lostpointercapture", release);
   });
-  $("#start-button").addEventListener("click", newFlight);
-  $("#again-button").addEventListener("click", newFlight);
-  $("#continue-button").addEventListener("click", continueToLevel2);
-  $("#restart-button").addEventListener("click", newFlight);
+  $("#start-button").addEventListener("click", () => newFlight());
+  replayLevel1ButtonEl.addEventListener("click", () => newFlight(1));
+  $("#again-button").addEventListener("click", () => newFlight());
+  $("#continue-button").addEventListener("click", continueToLevelSelect);
+  $("#restart-button").addEventListener("click", () => newFlight());
   $("#sound-button").addEventListener("click", () => {
     muted = !muted;
     $("#sound-button").setAttribute("aria-label", muted ? "Unmute sound" : "Mute sound");

@@ -64,6 +64,8 @@ h1 span { color: #55bda7; }
 .primary-button { min-width: 152px; padding: 11px 16px; border: 0; border-radius: 10px; background: #58c4a9; box-shadow: 0 5px 12px rgba(73,186,157,.23); color: white; font-size: 12px; font-weight: 800; cursor: pointer; transition: transform .16s ease, background .16s ease; }
 .primary-button span { margin-left: 9px; font-size: 16px; vertical-align: -1px; }
 .primary-button:hover { transform: translateY(-2px); background: #44b798; }
+.start-actions { display: flex; justify-content: center; gap: 8px; }
+.start-actions .secondary-button { min-width: 126px; padding: 9px 12px; }
 .end-actions { display: flex; justify-content: center; gap: 8px; margin-top: 13px; }
 .end-actions .primary-button, .end-actions .secondary-button { min-width: 126px; padding: 9px 12px; }
 .secondary-button { border: 1px solid #dfeaed; border-radius: 10px; background: #f8fbfc; color: #607989; font-size: 11px; font-weight: 800; cursor: pointer; transition: background .16s ease, border-color .16s ease; }
@@ -206,7 +208,8 @@ kbd { display: inline-grid; min-width: 20px; height: 20px; place-items: center; 
   #start-overlay .tutorial-steps li > span { width: 16px; height: 16px; flex-basis: 16px; font-size: 9px; }
   #start-overlay .tutorial-steps kbd { min-width: 16px; height: 16px; }
   #start-overlay .level2-notice { margin: 4px 0 6px; padding: 6px; }
-  #start-overlay .primary-button { min-width: 126px; padding: 7px 11px; font-size: 10px; }
+  #start-overlay .start-actions .primary-button, #start-overlay .start-actions .secondary-button { min-width: 0; flex: 1; padding: 7px 6px; font-size: 9px; }
+  #start-overlay .start-actions .primary-button span { margin-left: 4px; font-size: 12px; }
   #end-overlay .overlay-card { padding: 5px 14px 4px; }
   #end-overlay .overlay-icon { width: 30px; height: 30px; margin-bottom: 3px; font-size: 17px; }
   #end-overlay .eyebrow { margin-bottom: 3px; font-size: 8px; }
@@ -227,7 +230,7 @@ kbd { display: inline-grid; min-width: 20px; height: 20px; place-items: center; 
   #start-overlay .tutorial-steps { gap: 3px; margin: 4px 0 5px; }
   #start-overlay .tutorial-steps li { font-size: 8px; }
   #start-overlay .tutorial-steps li > span { width: 14px; height: 14px; flex-basis: 14px; font-size: 8px; }
-  #start-overlay .primary-button { min-width: 116px; padding: 5px 9px; }
+  #start-overlay .start-actions .primary-button, #start-overlay .start-actions .secondary-button { padding: 5px 4px; font-size: 8px; }
   #end-overlay .overlay-card { padding: 6px 10px; }
   #end-overlay .overlay-icon { display: none; }
   #end-overlay .eyebrow { font-size: 7px; }

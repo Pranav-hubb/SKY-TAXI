@@ -44,9 +44,12 @@
                 </ol>
                 <div class="level2-notice hidden" id="level2-notice" role="status">
                   <span aria-hidden="true">✓</span>
-                  <div><strong>LEVEL 2 UNLOCKED</strong><small>Its new route will be available in a future update.</small></div>
+                  <div><strong>LEVEL 2 UNLOCKED</strong><small>Pick up at Mango Isle and deliver to Dewdrop Dock. Watch the gentle moving hazards.</small></div>
                 </div>
-                <button class="primary-button" id="start-button" type="button"><span id="start-button-label">Start Level 1</span><span aria-hidden="true">↗</span></button>
+                <div class="start-actions">
+                  <button class="primary-button" id="start-button" type="button"><span id="start-button-label">Start Level 1</span><span aria-hidden="true">↗</span></button>
+                  <button class="secondary-button hidden" id="replay-level1-button" type="button">Replay Level 1</button>
+                </div>
                 <p class="tiny-note" id="start-note">No rush. Just enjoy the view.</p>
               </div>
             </div>
@@ -61,7 +64,7 @@
                   <div><span>COMPLETION TIME</span><strong id="completion-time">00:00</strong></div>
                 </div>
                 <div class="end-actions">
-                  <button class="primary-button hidden" id="continue-button" type="button">Continue <span aria-hidden="true">→</span></button>
+                  <button class="primary-button hidden" id="continue-button" type="button"><span id="continue-button-label">Continue</span><span aria-hidden="true">→</span></button>
                   <button class="secondary-button" id="again-button" type="button"><span id="again-button-label">Retry Level 1</span></button>
                 </div>
               </div>
@@ -107,7 +110,7 @@
             <div class="score-caption" id="score-caption">0 of 1 passenger delivery complete</div>
           </div>
           <div class="route-card">
-            <div class="section-title">TWO-STEP ROUTE <span class="route-line"></span></div>
+            <div class="section-title"><span id="route-title-text">TWO-STEP ROUTE</span><span class="route-line"></span></div>
             <div class="route-stop">
               <div class="stop-marker pickup-marker"><span></span></div>
               <div class="stop-info"><span class="stop-label">PICK UP</span><strong id="pickup-name">Lemon Drop</strong></div>
