@@ -1,6 +1,7 @@
 (() => {
   const canvas = document.querySelector("#game-canvas");
   const ctx = canvas.getContext("2d");
+  const playBounds = { left: 30, top: 30, right: 930, bottom: 510 };
   const $ = (selector) => document.querySelector(selector);
   const scoreEl = $("#score");
   const heartsEl = $("#hearts");
@@ -204,12 +205,12 @@
     taxi.invulnerable = Math.max(0, taxi.invulnerable - delta);
     taxi.angle += (Math.max(-.35, Math.min(.35, taxi.vy * .1)) - taxi.angle) * .12 * dt;
 
-    if (taxi.x < 22 || taxi.x > 938) {
-      taxi.x = Math.max(22, Math.min(938, taxi.x));
+    if (taxi.x < playBounds.left || taxi.x > playBounds.right) {
+      taxi.x = Math.max(playBounds.left, Math.min(playBounds.right, taxi.x));
       taxi.vx *= -.55;
     }
-    if (taxi.y < 24 || taxi.y > 515) {
-      taxi.y = Math.max(24, Math.min(515, taxi.y));
+    if (taxi.y < playBounds.top || taxi.y > playBounds.bottom) {
+      taxi.y = Math.max(playBounds.top, Math.min(playBounds.bottom, taxi.y));
       taxi.vy *= -.55;
     }
     if (taxi.invulnerable <= 0) {
