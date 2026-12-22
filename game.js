@@ -7,7 +7,9 @@
   const landingSpeedLimit = 1.28;
   const taxiCollisionShape = { halfWidth: 28, halfHeight: 16, centerYOffset: 2 };
   const deliveryAnimationDuration = 1050;
-  const flightDuration = 120000;
+  const levelFlightDurations = Object.freeze({ 1: 120000, 2: 180000 });
+  const standardMaxSpeed = 2.75;
+  const boostMaxSpeed = 3.35;
   const GAME_STATE = Object.freeze({
     READY: "ready",
     PLAYING: "playing",
@@ -78,8 +80,8 @@
     { id: "cloudberry", platform: platforms[1], marker: "B", color: "#58b99a", completed: false }
   ];
   const level2Hazards = [
-    { type: "drone", x: 770, y: 202, amplitudeX: 45, amplitudeY: 8, period: 14000, phase: 0, radius: 14 },
-    { type: "cloud", x: 730, y: 280, amplitudeX: 22, amplitudeY: 32, period: 18000, phase: Math.PI / 2, radius: 20 }
+    { type: "drone", x: 770, y: 245, amplitudeX: 38, amplitudeY: 8, period: 16000, phase: 0, radius: 14 },
+    { type: "cloud", x: 730, y: 315, amplitudeX: 20, amplitudeY: 28, period: 21000, phase: Math.PI / 2, radius: 20 }
   ];
   const clouds = [
     { x: 237, y: 91, s: .95, drift: 8, speed: .23 },
@@ -95,9 +97,9 @@
     { x: 448, y: 113, r: 17, phase: 3.2, type: "cloud", color: "#fff" }
   ];
   const staticObstacles = [
-    { type: "barrier", x: 260, y: 348, width: 64, height: 14 },
-    { type: "rock", x: 445, y: 350, radius: 25 },
-    { type: "suspended", x: 645, y: 350, width: 68, height: 50 }
+    { type: "barrier", x: 260, y: 354, width: 64, height: 14 },
+    { type: "rock", x: 445, y: 376, radius: 22 },
+    { type: "suspended", x: 645, y: 350, width: 68, height: 46 }
   ];
   let state = GAME_STATE.READY;
   let level2Unlocked = localStorage.getItem(level2UnlockKey) === "true";
@@ -105,6 +107,7 @@
   let currentLevel = 1;
   let passengerOnBoard = false;
   let score = 0;
+  let flightDuration = levelFlightDurations[1];
   let remainingTime = flightDuration;
   let comfort = 3;
   let routeIndex = 0;
@@ -148,12 +151,12 @@
     selectedLevel = 2;
     startEyebrowEl.textContent = "LEVEL 2 UNLOCKED";
     startTitleEl.textContent = "Two fares are waiting.";
-    startCopyEl.textContent = "Pick up twice at Mango Isle. Deliver to A at Dewdrop Dock and B at Cloudberry in either order; avoid the slow-moving hazards.";
+    startCopyEl.textContent = "Pick up twice at Mango Isle. Deliver to A at Dewdrop Dock and B at Cloudberry in either order. Fly high over the slow-moving hazards and land carefully.";
     tutorialStepsEl.classList.add("hidden");
     level2NoticeEl.classList.remove("hidden");
     startButtonLabelEl.textContent = "Start Level 2";
     replayLevel1ButtonEl.classList.remove("hidden");
-    startNoteEl.textContent = "Return to Mango Isle for passenger two. The hazards follow slow loops.";
+    startNoteEl.textContent = "Three minutes for both fares. Return to Mango Isle for passenger two.";
   }
 
   function playChime(frequency = 660) {
@@ -370,7 +373,7 @@
       ? `Level ${currentLevel} complete! You picked up and delivered ${requiredDeliveries === 1 ? "your passenger" : "your passengers"}.`
       : isLevel2
         ? passengerOnBoard
-          ? "Deliver to either open target: A at Dewdrop Dock or B at Cloudberry."
+          ? "Deliver to A or B. Fly high over the moving hazards, then slow down over the marked platform."
           : score > 0
             ? `Return to ${pickup.name} and press E to pick up the second passenger.`
             : `Pick up at ${pickup.name}; deliver to markers A and B in either order.`
@@ -401,6 +404,7 @@
   function newFlight(level = selectedLevel) {
     currentLevel = level;
     selectedLevel = level;
+    flightDuration = levelFlightDurations[currentLevel];
     passengerOnBoard = false;
     score = 0;
     remainingTime = flightDuration;
@@ -602,7 +606,7 @@
   }
 
   function resolveAirborneHazardCollision() {
-    if (taxi.invulnerable > 0) return;
+    if (taxi.invulnerable > 0 || currentLevel !== 2) return;
 
     for (const obstacle of obstacles) {
       const ox = obstacle.x + Math.sin(worldTime * .0007 + obstacle.phase) * 7;
@@ -613,7 +617,6 @@
       }
     }
 
-    if (currentLevel !== 2) return;
     for (const hazard of level2Hazards) {
       const position = getLevel2HazardPosition(hazard);
       if (taxiOverlapsCircle(position.x, position.y, hazard.radius)) {
@@ -734,7 +737,7 @@
     taxi.vx = (taxi.vx + ax * dt) * Math.pow(.982, dt);
     taxi.vy = (taxi.vy + ay * dt) * Math.pow(.982, dt);
     if (Math.abs(taxi.vx) > .12) taxi.facing = Math.sign(taxi.vx);
-    const maxSpeed = active("boost") ? 3.65 : 2.95;
+    const maxSpeed = active("boost") ? boostMaxSpeed : standardMaxSpeed;
     const speed = Math.hypot(taxi.vx, taxi.vy);
     if (speed > maxSpeed) {
       taxi.vx = taxi.vx / speed * maxSpeed;
@@ -1481,7 +1484,9 @@
       drawPlatform(platform, platform === (passengerOnBoard ? destination : pickup), platform === destination);
     }
     drawLandingLine();
-    for (const obstacle of obstacles) drawObstacle(obstacle);
+    if (currentLevel === 2) {
+      for (const obstacle of obstacles) drawObstacle(obstacle);
+    }
     drawLevel2Hazards();
     for (const obstacle of staticObstacles) drawStaticObstacle(obstacle);
     drawTaxi();
