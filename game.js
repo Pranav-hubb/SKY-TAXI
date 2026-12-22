@@ -7,7 +7,6 @@
   const landingSpeedLimit = 1.28;
   const deliveryAnimationDuration = 1050;
   const flightDuration = 120000;
-  const requiredDeliveries = 1;
   const GAME_STATE = Object.freeze({
     READY: "ready",
     PLAYING: "playing",
@@ -48,6 +47,11 @@
   const progressTrackEl = $("#progress-track");
   const progressFillEl = $("#progress-fill");
   const progressCaptionEl = $("#progress-caption");
+  const progressStepsEl = $(".progress-steps");
+  const singleRouteStopsEl = $("#single-route-stops");
+  const level2RouteEl = $("#level2-route");
+  const level2PickupStateEl = $("#level2-pickup-state");
+  const level2RouteNoteEl = $("#level2-route-note");
   const pickupStepEl = $("#pickup-step");
   const deliveryStepEl = $("#delivery-step");
   const interactionPromptEl = $("#interaction-prompt");
@@ -68,6 +72,10 @@
     1: { pickup: platforms[0], destination: platforms[1] },
     2: { pickup: platforms[2], destination: platforms[5] }
   };
+  const level2DeliveryTargets = [
+    { id: "dewdrop", platform: platforms[5], marker: "A", color: "#e5b254", completed: false },
+    { id: "cloudberry", platform: platforms[1], marker: "B", color: "#58b99a", completed: false }
+  ];
   const level2Hazards = [
     { type: "drone", x: 770, y: 202, amplitudeX: 45, amplitudeY: 8, period: 14000, phase: 0, radius: 14 },
     { type: "cloud", x: 730, y: 280, amplitudeX: 22, amplitudeY: 32, period: 18000, phase: Math.PI / 2, radius: 20 }
@@ -115,6 +123,10 @@
     toastUntil = worldTime + duration;
   }
 
+  function getRequiredDeliveries() {
+    return currentLevel === 2 ? level2DeliveryTargets.length : 1;
+  }
+
   function formatClock(totalSeconds) {
     const seconds = Math.max(0, Math.floor(totalSeconds));
     const minutes = Math.floor(seconds / 60);
@@ -125,13 +137,13 @@
     if (!level2Unlocked) return;
     selectedLevel = 2;
     startEyebrowEl.textContent = "LEVEL 2 UNLOCKED";
-    startTitleEl.textContent = "A new route is ready.";
-    startCopyEl.textContent = "Pick up at Mango Isle, deliver to Dewdrop Dock, and steer around the moving hazards.";
+    startTitleEl.textContent = "Two fares are waiting.";
+    startCopyEl.textContent = "Pick up twice at Mango Isle. Deliver to A at Dewdrop Dock and B at Cloudberry in either order; avoid the slow-moving hazards.";
     tutorialStepsEl.classList.add("hidden");
     level2NoticeEl.classList.remove("hidden");
     startButtonLabelEl.textContent = "Start Level 2";
     replayLevel1ButtonEl.classList.remove("hidden");
-    startNoteEl.textContent = "The hazards follow slow, repeating paths.";
+    startNoteEl.textContent = "Return to Mango Isle for passenger two. The hazards follow slow loops.";
   }
 
   function playChime(frequency = 660) {
@@ -154,6 +166,7 @@
   }
 
   function updateObjectiveText() {
+    const requiredDeliveries = getRequiredDeliveries();
     if (state === GAME_STATE.WON) {
       objectiveEl.textContent = `Level ${currentLevel} complete - delivered to ${destination.name}`;
       return;
@@ -162,6 +175,36 @@
       objectiveEl.textContent = `Flight over - ${score} of ${requiredDeliveries} deliveries complete`;
       return;
     }
+    if (currentLevel === 2) {
+      const openTargets = level2DeliveryTargets.filter((target) => !target.completed);
+      if (!interactionPlatform) {
+        objectiveEl.textContent = passengerOnBoard
+          ? `Deliver this passenger to either open target: ${openTargets.map((target) => target.platform.name).join(" or ")}`
+          : score > 0
+            ? `Pick up the next passenger at ${pickup.name} (${score} of ${requiredDeliveries} targets complete)`
+            : `Pick up a passenger at ${pickup.name}, then deliver to both marked targets`;
+        return;
+      }
+
+      const target = level2DeliveryTargets.find((objective) => objective.platform === interactionPlatform);
+      if (target) {
+        objectiveEl.textContent = target.completed
+          ? `${target.platform.name} target complete - continue to another marked platform`
+          : passengerOnBoard
+            ? `${target.platform.name} target nearby - slow down to deliver`
+            : `${target.platform.name} target marked - pick up at ${pickup.name}`;
+        return;
+      }
+      if (interactionPlatform === pickup) {
+        objectiveEl.textContent = passengerOnBoard
+          ? `${pickup.name} nearby - deliver to either open target`
+          : `${pickup.name} pickup zone - slow down to board`;
+        return;
+      }
+      objectiveEl.textContent = `${interactionPlatform.name} nearby - follow either open target`;
+      return;
+    }
+
     if (!interactionPlatform) {
       objectiveEl.textContent = passengerOnBoard
         ? `Deliver your passenger to ${destination.name}`
@@ -188,7 +231,36 @@
   }
 
   function updateInteractionPrompt() {
-    const inPickupZone = state === GAME_STATE.PLAYING && !passengerOnBoard && interactionPlatform === pickup;
+    if (state !== GAME_STATE.PLAYING) {
+      interactionPromptEl.classList.add("hidden");
+      return;
+    }
+
+    if (currentLevel === 2) {
+      const target = passengerOnBoard && level2DeliveryTargets.find((objective) =>
+        !objective.completed && objective.platform === interactionPlatform
+      );
+      if (target) {
+        const message = isLandingReady(target.platform)
+          ? `Land to deliver at ${target.platform.name}`
+          : `Slow down to deliver at ${target.platform.name}`;
+        interactionPromptEl.textContent = message;
+        interactionPromptEl.classList.remove("hidden");
+        return;
+      }
+      if (!passengerOnBoard && interactionPlatform === pickup) {
+        const message = isLandingReady(pickup)
+          ? `Press E to ${score > 0 ? "pick up the next passenger" : "pick up passenger"}`
+          : "Slow down to land, then press E";
+        interactionPromptEl.textContent = message;
+        interactionPromptEl.classList.remove("hidden");
+        return;
+      }
+      interactionPromptEl.classList.add("hidden");
+      return;
+    }
+
+    const inPickupZone = !passengerOnBoard && interactionPlatform === pickup;
     if (!inPickupZone) {
       interactionPromptEl.classList.add("hidden");
       return;
@@ -205,34 +277,68 @@
   }
 
   function updateRouteUI() {
+    const requiredDeliveries = getRequiredDeliveries();
+    const isLevel2 = currentLevel === 2;
     const flightWon = state === GAME_STATE.WON;
     pickupNameEl.textContent = pickup.name;
     destinationNameEl.textContent = destination.name;
     scoreEl.textContent = String(score);
     scoreCaptionEl.textContent = `${score} of ${requiredDeliveries} passenger ${requiredDeliveries === 1 ? "delivery" : "deliveries"} complete`;
+    $(".route-card").classList.toggle("is-level2", isLevel2);
+    singleRouteStopsEl.classList.toggle("hidden", isLevel2);
+    level2RouteEl.classList.toggle("hidden", !isLevel2);
     $("#route-number").textContent = `LEVEL ${String(currentLevel).padStart(2, "0")}`;
-    $("#route-title-text").textContent = currentLevel === 2 ? "LEVEL 2 ROUTE" : "TWO-STEP ROUTE";
+    $("#route-title-text").textContent = isLevel2 ? "TWO DELIVERY TARGETS" : "TWO-STEP ROUTE";
     pickupStateEl.textContent = flightWon ? "DONE" : passengerOnBoard ? "ON BOARD" : "WAITING";
     pickupStateEl.classList.toggle("destination-state", passengerOnBoard);
     destinationStateEl.textContent = flightWon ? "DONE" : passengerOnBoard ? "DROP OFF" : "NEXT";
-    passengerCardEl.querySelector("small").textContent = flightWon ? "Passenger delivered!" : passengerOnBoard ? "Enjoying the ride!" : "Ready when you are";
+    level2PickupStateEl.textContent = flightWon ? "DONE" : passengerOnBoard ? "ON BOARD" : score > 0 ? "NEXT PICKUP" : "WAITING";
+    level2PickupStateEl.classList.toggle("destination-state", passengerOnBoard);
+    for (const target of level2DeliveryTargets) {
+      const card = $(`#level2-target-${target.id}`);
+      const status = $(`#level2-target-${target.id}-state`);
+      card.classList.toggle("is-complete", target.completed);
+      status.textContent = target.completed ? "DELIVERED" : passengerOnBoard ? "OPEN" : "WAITING";
+    }
+    level2RouteNoteEl.textContent = flightWon
+      ? "Both passenger targets are complete."
+      : passengerOnBoard
+        ? "Deliver this passenger to either open target. Return to Mango Isle for the other fare."
+        : score > 0
+          ? `Target complete! Return to ${pickup.name} to pick up the second passenger.`
+          : `Pick up at ${pickup.name}, then deliver to targets A and B in either order.`;
+    passengerCardEl.querySelector("small").textContent = flightWon
+      ? requiredDeliveries === 1 ? "Passenger delivered!" : "All passengers delivered!"
+      : passengerOnBoard
+        ? isLevel2 ? "Choose either open target." : "Enjoying the ride!"
+        : isLevel2 && score > 0 ? "Return to Mango Isle." : "Ready when you are";
     passengerCardEl.querySelector(".passenger-heart").textContent = passengerOnBoard || flightWon ? "♥" : "♡";
-    progressCaptionEl.textContent = flightWon ? "Delivery complete" : passengerOnBoard ? "En route to drop-off" : "Pickup needed";
-    progressFillEl.style.width = flightWon ? "100%" : passengerOnBoard ? "50%" : "0%";
-    progressTrackEl.setAttribute("aria-valuenow", flightWon ? "2" : passengerOnBoard ? "1" : "0");
-    progressTrackEl.setAttribute("aria-valuetext", flightWon ? "All delivery objectives complete" : passengerOnBoard ? "Passenger aboard; deliver passenger" : "Pickup passenger");
+    const progressValue = isLevel2 ? score : flightWon ? 2 : passengerOnBoard ? 1 : 0;
+    const progressMaximum = isLevel2 ? requiredDeliveries : 2;
+    progressCaptionEl.textContent = isLevel2
+      ? `${score} of ${requiredDeliveries} targets complete`
+      : flightWon ? "Delivery complete" : passengerOnBoard ? "En route to drop-off" : "Pickup needed";
+    progressFillEl.style.width = `${progressValue / progressMaximum * 100}%`;
+    progressTrackEl.setAttribute("aria-valuemax", String(progressMaximum));
+    progressTrackEl.setAttribute("aria-valuenow", String(progressValue));
+    progressTrackEl.setAttribute("aria-valuetext", isLevel2
+      ? `${score} of ${requiredDeliveries} delivery targets complete`
+      : flightWon ? "All delivery objectives complete" : passengerOnBoard ? "Passenger aboard; deliver passenger" : "Pickup passenger");
+    progressStepsEl.classList.toggle("hidden", isLevel2);
     pickupStepEl.classList.toggle("is-current", !flightWon && !passengerOnBoard);
     pickupStepEl.classList.toggle("is-complete", flightWon || passengerOnBoard);
     deliveryStepEl.classList.toggle("is-current", !flightWon && passengerOnBoard);
     deliveryStepEl.classList.toggle("is-complete", flightWon);
     tutorialTipEl.textContent = flightWon
-      ? `Level ${currentLevel} complete! You picked up and delivered your passenger.`
-      : passengerOnBoard
-        ? currentLevel === 2
-          ? `Step 2 of 2: Follow marker 2 to ${destination.name}. Fly above the drone and land slowly.`
-          : `Step 2 of 2: Follow marker 2 to ${destination.name}. Fly above the obstacles, then land slowly to deliver.`
-        : currentLevel === 2
-          ? `Step 1 of 2: Land at ${pickup.name}, then press E. The drone sweeps slowly below your route.`
+      ? `Level ${currentLevel} complete! You picked up and delivered ${requiredDeliveries === 1 ? "your passenger" : "your passengers"}.`
+      : isLevel2
+        ? passengerOnBoard
+          ? "Deliver to either open target: A at Dewdrop Dock or B at Cloudberry."
+          : score > 0
+            ? `Return to ${pickup.name} and press E to pick up the second passenger.`
+            : `Pick up at ${pickup.name}; deliver to markers A and B in either order.`
+        : passengerOnBoard
+          ? `Step 2 of 2: Follow marker 2 to ${destination.name}. Fly above the obstacles, then land slowly to deliver.`
           : `Step 1 of 2: Land at ${pickup.name} and press E to board. Steer with arrows or WASD.`;
     updateTimerUI();
     updateObjectiveText();
@@ -263,8 +369,11 @@
     remainingTime = flightDuration;
     comfort = 3;
     routeIndex = 0;
+    for (const target of level2DeliveryTargets) target.completed = false;
     pickup = levelRoutes[currentLevel].pickup;
-    destination = levelRoutes[currentLevel].destination;
+    destination = currentLevel === 2
+      ? level2DeliveryTargets.find((target) => !target.completed).platform
+      : levelRoutes[currentLevel].destination;
     interactionPlatform = null;
     deliveryEffect = null;
     taxi.x = pickup.x + 39;
@@ -288,8 +397,9 @@
     }
 
     const won = outcome === GAME_STATE.WON;
-    transitionTo(outcome);
+    const requiredDeliveries = getRequiredDeliveries();
     const passengerLabel = requiredDeliveries === 1 ? "passenger" : "passengers";
+    transitionTo(outcome);
     $("#completion-stats").classList.toggle("hidden", !won);
     $("#completion-score").textContent = `${score} ${score === 1 ? "star" : "stars"}`;
     $("#completion-time").textContent = formatClock((flightDuration - remainingTime) / 1000);
@@ -300,7 +410,7 @@
     $("#end-eyebrow").textContent = won ? "NICE FLYING" : reason === "time" ? "TIME’S UP" : "TIME FOR A SOFT LANDING";
     $("#end-title").textContent = won ? `Level ${currentLevel} complete!` : reason === "time" ? "Your flight time ran out." : "Let’s try that again.";
     $("#end-copy").textContent = won
-      ? `You completed Level ${currentLevel} and delivered your passenger with ${score} star.`
+      ? `You completed Level ${currentLevel} and delivered ${score} ${passengerLabel} with ${score} ${score === 1 ? "star" : "stars"}.`
       : reason === "time"
         ? `You delivered ${score} of ${requiredDeliveries} ${passengerLabel}. Fly again to complete the route.`
         : `You delivered ${score} of ${requiredDeliveries} ${passengerLabel}. Your passenger is safe and sound.`;
@@ -458,40 +568,60 @@
   }
 
   function handleLanding() {
-    if (passengerOnBoard && approachPlatform(destination)) {
-      deliveryEffect = {
-        platform: destination,
-        startX: taxi.x + 5,
-        startY: taxi.y - 2,
-        startedAt: worldTime
-      };
-      score += 1;
-      routeIndex += 1;
-      setToast("Passenger delivered! +1 star", 2300);
-      playChime(880);
-      passengerOnBoard = false;
-      if (score >= requiredDeliveries) {
-        finishFlight(GAME_STATE.WON);
-        return;
-      }
+    const deliveryTarget = currentLevel === 2
+      ? level2DeliveryTargets.find((target) => !target.completed && target.platform === interactionPlatform)
+      : { platform: destination };
+    if (!passengerOnBoard || !deliveryTarget || !approachPlatform(deliveryTarget.platform)) return;
+
+    const deliveredPlatform = deliveryTarget.platform;
+    destination = deliveredPlatform;
+    if (currentLevel === 2) deliveryTarget.completed = true;
+    deliveryEffect = {
+      platform: deliveredPlatform,
+      startX: taxi.x + 5,
+      startY: taxi.y - 2,
+      startedAt: worldTime
+    };
+    score += 1;
+    routeIndex += 1;
+    passengerOnBoard = false;
+    playChime(880);
+
+    if (score >= getRequiredDeliveries()) {
+      setToast(currentLevel === 2
+        ? `${deliveredPlatform.name} reached! Both targets complete.`
+        : "Passenger delivered! +1 star", 2300);
+      finishFlight(GAME_STATE.WON);
+      return;
+    }
+
+    if (currentLevel === 2) {
+      pickup = levelRoutes[2].pickup;
+      destination = level2DeliveryTargets.find((target) => !target.completed).platform;
+      setToast(`${deliveredPlatform.name} complete! Return to ${pickup.name} for the next fare.`, 2600);
+    } else {
       pickup = destination;
       let nextIndex = (platforms.indexOf(destination) + 2 + routeIndex) % platforms.length;
       if (platforms[nextIndex] === pickup) nextIndex = (nextIndex + 1) % platforms.length;
       destination = platforms[nextIndex];
-      updateRouteUI();
+      setToast("Passenger delivered! +1 star", 2300);
     }
+    updateRouteUI();
   }
 
   function tryPickupPassenger() {
     if (state !== GAME_STATE.PLAYING || passengerOnBoard || interactionPlatform !== pickup || !approachPlatform(pickup)) return;
     passengerOnBoard = true;
-    setToast("Passenger aboard! Off to " + destination.name + "!", 2600);
+    setToast(currentLevel === 2
+      ? "Passenger aboard! Deliver to either open target."
+      : "Passenger aboard! Off to " + destination.name + "!", 2600);
     playChime(740);
     updateRouteUI();
     updateInteractionPrompt();
   }
 
   function update(delta) {
+    const requiredDeliveries = getRequiredDeliveries();
     if (state !== GAME_STATE.PLAYING) return;
     remainingTime = Math.max(0, remainingTime - delta);
     updateTimerUI();
@@ -759,12 +889,22 @@
     const y = platform.y;
     const scale = platform.size;
     const w = 79 * scale;
+    const level2Target = currentLevel === 2
+      ? level2DeliveryTargets.find((target) => target.platform === platform)
+      : null;
+    const level2Pickup = currentLevel === 2 && platform === pickup;
     ctx.save();
-    if (activePlatform || routeDestination) {
+    if (activePlatform || routeDestination || level2Target || level2Pickup) {
       const pulse = 1 + Math.sin(worldTime * .005) * .045;
-      ctx.strokeStyle = activePlatform
-        ? (passengerOnBoard ? "rgba(236,179,89,.75)" : "rgba(89,190,160,.68)")
-        : "rgba(236,179,89,.75)";
+      ctx.strokeStyle = level2Target
+        ? level2Target.completed
+          ? "rgba(89,185,154,.55)"
+          : level2Target.id === "dewdrop" ? "rgba(229,178,84,.75)" : "rgba(88,185,154,.75)"
+        : level2Pickup
+          ? "rgba(89,190,160,.68)"
+          : activePlatform
+            ? (passengerOnBoard ? "rgba(236,179,89,.75)" : "rgba(89,190,160,.68)")
+            : "rgba(236,179,89,.75)";
       ctx.lineWidth = 2;
       ctx.setLineDash([5, 5]);
       ctx.beginPath();
@@ -801,8 +941,12 @@
     }
     drawPlatformLandmark(platform);
     if (platform === interactionPlatform) {
-      const activeStop = passengerOnBoard ? destination : pickup;
-      ctx.strokeStyle = platform === activeStop
+      const activeStop = passengerOnBoard
+        ? currentLevel === 2
+          ? Boolean(level2Target && !level2Target.completed)
+          : platform === destination
+        : platform === pickup;
+      ctx.strokeStyle = activeStop
         ? (passengerOnBoard ? "rgba(236,179,89,.8)" : "rgba(89,190,160,.8)")
         : "rgba(111,157,179,.7)";
       ctx.lineWidth = 1.5;
@@ -812,7 +956,26 @@
       ctx.stroke();
       ctx.setLineDash([]);
     }
-    if (platform === pickup || platform === destination) {
+    if (level2Target) {
+      ctx.fillStyle = level2Target.completed ? "#e4f4eb" : "#fff";
+      ctx.beginPath();
+      ctx.arc(x, y - 25 * scale, 11 * scale, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = level2Target.color;
+      ctx.font = `bold ${11 * scale}px "DM Sans", sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(level2Target.marker, x, y - 25 * scale);
+      if (level2Target.completed) {
+        ctx.fillStyle = "#4aab8d";
+        ctx.beginPath();
+        ctx.arc(x + 9 * scale, y - 34 * scale, 4 * scale, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.font = `bold ${6 * scale}px "DM Sans", sans-serif`;
+        ctx.fillText("✓", x + 9 * scale, y - 34 * scale);
+      }
+    } else if (platform === pickup || platform === destination) {
       const isPickup = platform === pickup;
       ctx.fillStyle = "#fff";
       ctx.beginPath();
@@ -822,7 +985,8 @@
       ctx.font = `bold ${11 * scale}px "DM Sans", sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(state === GAME_STATE.WON ? "✓" : isPickup ? (passengerOnBoard ? "✓" : "1") : "2", x, y - 25 * scale);
+      const marker = currentLevel === 2 && isPickup ? "P" : state === GAME_STATE.WON ? "✓" : isPickup ? (passengerOnBoard ? "✓" : "1") : "2";
+      ctx.fillText(marker, x, y - 25 * scale);
     }
     ctx.fillStyle = "#59786f";
     ctx.font = `600 ${9 * scale}px "DM Sans", sans-serif`;

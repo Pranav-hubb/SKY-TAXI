@@ -44,7 +44,7 @@
                 </ol>
                 <div class="level2-notice hidden" id="level2-notice" role="status">
                   <span aria-hidden="true">✓</span>
-                  <div><strong>LEVEL 2 UNLOCKED</strong><small>Pick up at Mango Isle and deliver to Dewdrop Dock. Watch the gentle moving hazards.</small></div>
+                  <div><strong>LEVEL 2 UNLOCKED</strong><small>Pick up twice. A: Dewdrop Dock; B: Cloudberry. Deliver in either order.</small></div>
                 </div>
                 <div class="start-actions">
                   <button class="primary-button" id="start-button" type="button"><span id="start-button-label">Start Level 1</span><span aria-hidden="true">↗</span></button>
@@ -111,16 +111,38 @@
           </div>
           <div class="route-card">
             <div class="section-title"><span id="route-title-text">TWO-STEP ROUTE</span><span class="route-line"></span></div>
-            <div class="route-stop">
-              <div class="stop-marker pickup-marker"><span></span></div>
-              <div class="stop-info"><span class="stop-label">PICK UP</span><strong id="pickup-name">Lemon Drop</strong></div>
-              <span class="stop-state" id="pickup-state">WAITING</span>
+            <div id="single-route-stops">
+              <div class="route-stop">
+                <div class="stop-marker pickup-marker"><span></span></div>
+                <div class="stop-info"><span class="stop-label">PICK UP</span><strong id="pickup-name">Lemon Drop</strong></div>
+                <span class="stop-state" id="pickup-state">WAITING</span>
+              </div>
+              <div class="route-connector"><span></span></div>
+              <div class="route-stop">
+                <div class="stop-marker destination-marker"><span></span></div>
+                <div class="stop-info"><span class="stop-label">DROP OFF</span><strong id="destination-name">Cloudberry</strong></div>
+                <span class="stop-state destination-state" id="destination-state">NEXT</span>
+              </div>
             </div>
-            <div class="route-connector"><span></span></div>
-            <div class="route-stop">
-              <div class="stop-marker destination-marker"><span></span></div>
-              <div class="stop-info"><span class="stop-label">DROP OFF</span><strong id="destination-name">Cloudberry</strong></div>
-              <span class="stop-state destination-state" id="destination-state">NEXT</span>
+            <div class="level2-route hidden" id="level2-route">
+              <div class="route-stop level2-pickup-stop">
+                <div class="stop-marker pickup-marker"><span></span></div>
+                <div class="stop-info"><span class="stop-label">SHARED PICKUP</span><strong>Mango Isle</strong></div>
+                <span class="stop-state" id="level2-pickup-state">WAITING</span>
+              </div>
+              <div class="level2-targets" role="list" aria-label="Level 2 delivery targets">
+                <div class="level2-target" id="level2-target-dewdrop" role="listitem">
+                  <span class="target-badge target-a" aria-hidden="true">A</span>
+                  <span class="target-info"><span class="target-label">DELIVERY TARGET A</span><strong>Dewdrop Dock</strong></span>
+                  <span class="target-status" id="level2-target-dewdrop-state" role="status">WAITING</span>
+                </div>
+                <div class="level2-target" id="level2-target-cloudberry" role="listitem">
+                  <span class="target-badge target-b" aria-hidden="true">B</span>
+                  <span class="target-info"><span class="target-label">DELIVERY TARGET B</span><strong>Cloudberry</strong></span>
+                  <span class="target-status" id="level2-target-cloudberry-state" role="status">WAITING</span>
+                </div>
+              </div>
+              <p class="level2-route-note" id="level2-route-note">Pick up at Mango Isle, then deliver to both targets.</p>
             </div>
             <div class="delivery-progress">
               <div class="progress-heading">

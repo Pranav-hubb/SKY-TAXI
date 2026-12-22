@@ -112,6 +112,7 @@ h1 span { color: #55bda7; }
 .section-title { display: flex; align-items: center; gap: 8px; color: #8ba2ac; font-size: 8px; font-weight: 800; letter-spacing: 1px; }
 .route-line { height: 1px; flex: 1; background: #edf2f3; }
 .route-stop { display: flex; align-items: center; min-height: 54px; }
+.level2-pickup-stop { min-height: 44px; }
 .stop-marker { display: grid; width: 24px; height: 24px; flex: 0 0 24px; place-items: center; border-radius: 8px; }
 .pickup-marker { background: #e9f8f2; }
 .pickup-marker span { width: 8px; height: 8px; border: 2px solid #53b99d; border-radius: 50%; }
@@ -122,6 +123,19 @@ h1 span { color: #55bda7; }
 .stop-info strong { overflow: hidden; color: #486477; font-size: 11px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .stop-state { padding: 4px 6px; border-radius: 5px; background: #f0faf6; color: #6bb49f; font-size: 7px; font-weight: 800; letter-spacing: .5px; }
 .destination-state { background: #fff8eb; color: #d7a54f; }
+.level2-targets { display: grid; gap: 6px; margin: 3px 0 8px; }
+.level2-target { display: flex; min-height: 42px; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid #edf2f2; border-radius: 8px; background: #fbfdfd; transition: background .2s ease, border-color .2s ease; }
+.level2-target.is-complete { border-color: #dcefe6; background: #f3fbf7; }
+.target-badge { display: grid; width: 24px; height: 24px; flex: 0 0 24px; place-items: center; border-radius: 8px; color: white; font-size: 10px; font-weight: 900; }
+.target-a { background: #e5b254; }
+.target-b { background: #58b99a; }
+.level2-target.is-complete .target-badge { background: #4aab8d; }
+.target-info { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 2px; }
+.target-label { color: #9aabb5; font-size: 6px; font-weight: 800; letter-spacing: .7px; }
+.target-info strong { overflow: hidden; color: #486477; font-size: 9px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.target-status { padding: 4px 5px; border-radius: 5px; background: #f2f7f7; color: #8ba2ac; font-size: 6px; font-weight: 800; letter-spacing: .35px; }
+.level2-target.is-complete .target-status { background: #e4f4eb; color: #53a789; }
+.level2-route-note { margin: 0 0 10px; color: #8299a5; font-size: 8px; line-height: 1.45; }
 .route-connector { height: 11px; margin: -4px 0 -3px 11px; border-left: 1px dashed #cce3df; }
 .route-connector span { position: relative; top: 2px; left: -3px; display: block; width: 5px; height: 5px; border-radius: 50%; background: #d4e8e2; }
 .delivery-progress { margin: 0 0 12px; padding: 9px 10px 8px; border: 1px solid #edf2f2; border-radius: 8px; background: #fbfdfd; }
