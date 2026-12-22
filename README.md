@@ -1,10 +1,10 @@
 # Sky Taxi
 
-A cheerful, no-build HTML5 Canvas game about giving little rides between floating islands.
+A cheerful, no-build HTML5 Canvas game about giving little rides between floating islands. It uses no frameworks, packages, or external assets.
 
 ## Play
 
-Open `index.html` in a modern browser. No install or build step is required.
+Open `index.html` in a modern browser. No install, build step, or network connection is required.
 
 - Use the arrow keys or **WASD** to steer.
 - Hold **Space** for a gentle boost.
