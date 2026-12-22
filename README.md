@@ -13,4 +13,4 @@ Open `index.html` in a modern browser. No install, build step, or network connec
 - The footer identifies nearby platform interaction zones and returns to the route objective when you leave. Land slowly in the gold drop-off zone to deliver your passenger.
 - On touch screens, use the on-screen arrow buttons.
 
-Avoid the floating balloons and clouds. You have three flight-comfort hearts; every safe delivery earns a star.
+Avoid the floating balloons, clouds, rocks, suspended structures, and barriers. You have three flight-comfort hearts; every safe delivery earns a star.

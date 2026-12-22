@@ -42,6 +42,11 @@
     { x: 720, y: 410, r: 18, phase: .3, type: "balloon", color: "#f0bf67" },
     { x: 448, y: 113, r: 17, phase: 3.2, type: "cloud", color: "#fff" }
   ];
+  const staticObstacles = [
+    { type: "rock", x: 390, y: 156, radius: 25 },
+    { type: "suspended", x: 700, y: 215, width: 68, height: 50 },
+    { type: "barrier", x: 230, y: 325, width: 64, height: 14 }
+  ];
   let state = "ready";
   let passengerOnBoard = false;
   let score = 0;
@@ -218,6 +223,55 @@
     return distance < landingRadius && speed < landingSpeedLimit;
   }
 
+  function taxiOverlapsStaticObstacle(obstacle, x = taxi.x, y = taxi.y, angle = taxi.angle) {
+    const taxiHalfWidth = 28;
+    const taxiHalfHeight = 13;
+    const centerX = x;
+    const centerY = y + 3;
+    const dx = obstacle.x - centerX;
+    const dy = obstacle.y - centerY;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const localX = dx * cos + dy * sin;
+    const localY = -dx * sin + dy * cos;
+
+    if (obstacle.type === "rock") {
+      const closestX = Math.max(-taxiHalfWidth, Math.min(taxiHalfWidth, localX));
+      const closestY = Math.max(-taxiHalfHeight, Math.min(taxiHalfHeight, localY));
+      return (localX - closestX) ** 2 + (localY - closestY) ** 2 < obstacle.radius ** 2;
+    }
+
+    const obstacleHalfWidth = obstacle.width / 2;
+    const obstacleHalfHeight = obstacle.height / 2;
+    const taxiOnLocalX = taxiHalfWidth + obstacleHalfWidth * Math.abs(cos) + obstacleHalfHeight * Math.abs(sin);
+    const taxiOnLocalY = taxiHalfHeight + obstacleHalfWidth * Math.abs(sin) + obstacleHalfHeight * Math.abs(cos);
+    if (Math.abs(localX) > taxiOnLocalX || Math.abs(localY) > taxiOnLocalY) return false;
+
+    const taxiOnWorldX = taxiHalfWidth * Math.abs(cos) + taxiHalfHeight * Math.abs(sin);
+    const taxiOnWorldY = taxiHalfWidth * Math.abs(sin) + taxiHalfHeight * Math.abs(cos);
+    return Math.abs(dx) <= taxiOnWorldX + obstacleHalfWidth
+      && Math.abs(dy) <= taxiOnWorldY + obstacleHalfHeight;
+  }
+
+  function resolveStaticObstacleCollision(previousX, previousY, previousAngle) {
+    for (const obstacle of staticObstacles) {
+      if (!taxiOverlapsStaticObstacle(obstacle)) continue;
+
+      taxi.x = previousX;
+      taxi.y = previousY;
+      taxi.angle = previousAngle;
+      taxi.vx *= -.35;
+      taxi.vy *= -.35;
+      if (taxi.invulnerable <= 0) {
+        taxi.invulnerable = 600;
+        setToast("Bumped an obstacle! Find another path.", 1600);
+        playChime(300);
+      }
+      return true;
+    }
+    return false;
+  }
+
   function handleLanding() {
     if (passengerOnBoard && approachPlatform(destination)) {
       deliveryEffect = {
@@ -251,6 +305,9 @@
   function update(delta) {
     if (state !== "playing") return;
     const dt = Math.min(delta, 34) / 16.667;
+    const previousX = taxi.x;
+    const previousY = taxi.y;
+    const previousAngle = taxi.angle;
     worldTime += delta;
     if (deliveryEffect && worldTime - deliveryEffect.startedAt >= deliveryAnimationDuration) {
       deliveryEffect = null;
@@ -300,6 +357,7 @@
       taxi.y = playBounds.bottom;
       if (taxi.vy > 0) taxi.vy = 0;
     }
+    resolveStaticObstacleCollision(previousX, previousY, previousAngle);
     if (taxi.invulnerable <= 0) {
       for (const obstacle of obstacles) {
         const ox = obstacle.x + Math.sin(worldTime * .0007 + obstacle.phase) * 7;
@@ -655,6 +713,74 @@
     ctx.restore();
   }
 
+  function drawStaticObstacle(obstacle) {
+    ctx.save();
+    if (obstacle.type === "rock") {
+      ctx.fillStyle = "rgba(54,91,107,.13)";
+      ctx.beginPath();
+      ctx.ellipse(obstacle.x, obstacle.y + 21, 29, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#819aa4";
+      ctx.beginPath();
+      ctx.moveTo(obstacle.x - 24, obstacle.y + 9);
+      ctx.lineTo(obstacle.x - 18, obstacle.y - 12);
+      ctx.lineTo(obstacle.x - 3, obstacle.y - 25);
+      ctx.lineTo(obstacle.x + 14, obstacle.y - 18);
+      ctx.lineTo(obstacle.x + 24, obstacle.y + 5);
+      ctx.lineTo(obstacle.x + 12, obstacle.y + 17);
+      ctx.lineTo(obstacle.x - 13, obstacle.y + 17);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,.3)";
+      ctx.beginPath();
+      ctx.moveTo(obstacle.x - 17, obstacle.y - 10);
+      ctx.lineTo(obstacle.x - 3, obstacle.y - 23);
+      ctx.lineTo(obstacle.x + 2, obstacle.y - 7);
+      ctx.lineTo(obstacle.x - 8, obstacle.y - 2);
+      ctx.closePath();
+      ctx.fill();
+    } else if (obstacle.type === "suspended") {
+      ctx.strokeStyle = "#758e9b";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(obstacle.x - 22, obstacle.y - 25);
+      ctx.lineTo(obstacle.x - 22, obstacle.y + 2);
+      ctx.moveTo(obstacle.x + 22, obstacle.y - 25);
+      ctx.lineTo(obstacle.x + 22, obstacle.y + 2);
+      ctx.stroke();
+      ctx.fillStyle = "#91aab3";
+      roundRect(ctx, obstacle.x - obstacle.width / 2, obstacle.y + 2, obstacle.width, 16, 5);
+      ctx.fill();
+      ctx.fillStyle = "#d9e8e8";
+      for (let mark = -2; mark <= 2; mark++) {
+        ctx.fillRect(obstacle.x + mark * 12 - 2, obstacle.y + 7, 4, 6);
+      }
+      ctx.fillStyle = "#f3c76c";
+      ctx.beginPath();
+      ctx.arc(obstacle.x - 22, obstacle.y - 25, 4, 0, Math.PI * 2);
+      ctx.arc(obstacle.x + 22, obstacle.y - 25, 4, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      const left = obstacle.x - obstacle.width / 2;
+      const top = obstacle.y - obstacle.height / 2;
+      ctx.fillStyle = "#edb95e";
+      roundRect(ctx, left, top, obstacle.width, obstacle.height, 4);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.roundRect(left, top, obstacle.width, obstacle.height, 4);
+      ctx.clip();
+      ctx.strokeStyle = "#fff4d8";
+      ctx.lineWidth = 7;
+      for (let stripe = -1; stripe < 7; stripe++) {
+        ctx.beginPath();
+        ctx.moveTo(left + stripe * 15, top + obstacle.height);
+        ctx.lineTo(left + stripe * 15 + 13, top);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
   function drawTaxi() {
     ctx.save();
     ctx.translate(taxi.x, taxi.y + Math.sin(taxi.bob) * .7);
@@ -864,6 +990,7 @@
     }
     drawLandingLine();
     for (const obstacle of obstacles) drawObstacle(obstacle);
+    for (const obstacle of staticObstacles) drawStaticObstacle(obstacle);
     drawTaxi();
     drawDeliveryEffect();
     drawToast();
