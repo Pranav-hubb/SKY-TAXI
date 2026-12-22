@@ -5,6 +5,7 @@
   const platformInteractionRadius = 68;
   const landingRadius = 41;
   const landingSpeedLimit = 1.28;
+  const deliveryAnimationDuration = 1050;
   const $ = (selector) => document.querySelector(selector);
   const scoreEl = $("#score");
   const heartsEl = $("#hearts");
@@ -49,6 +50,7 @@
   let pickup = platforms[0];
   let destination = platforms[1];
   let interactionPlatform = null;
+  let deliveryEffect = null;
   let lastTime = 0;
   let worldTime = 0;
   let toast = "";
@@ -137,6 +139,7 @@
     pickup = platforms[0];
     destination = platforms[1];
     interactionPlatform = null;
+    deliveryEffect = null;
     taxi.x = pickup.x + 39;
     taxi.y = pickup.y - 54;
     taxi.vx = 0;
@@ -217,9 +220,15 @@
 
   function handleLanding() {
     if (passengerOnBoard && approachPlatform(destination)) {
+      deliveryEffect = {
+        platform: destination,
+        startX: taxi.x + 5,
+        startY: taxi.y - 2,
+        startedAt: worldTime
+      };
       score += 1;
       routeIndex += 1;
-      setToast("Lovely landing! +1 star", 2300);
+      setToast("Passenger delivered! +1 star", 2300);
       playChime(880);
       passengerOnBoard = false;
       pickup = destination;
@@ -243,6 +252,9 @@
     if (state !== "playing") return;
     const dt = Math.min(delta, 34) / 16.667;
     worldTime += delta;
+    if (deliveryEffect && worldTime - deliveryEffect.startedAt >= deliveryAnimationDuration) {
+      deliveryEffect = null;
+    }
     let ax = 0;
     let ay = 0;
     if (active("left")) ax -= .15;
@@ -580,7 +592,9 @@
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
     ctx.fillText(platform.name, x, y + 20 * scale);
-    if (!passengerOnBoard && platform === pickup) drawPassenger(x - 30, y - 19);
+    if (!passengerOnBoard && platform === pickup && (!deliveryEffect || deliveryEffect.platform !== platform)) {
+      drawPassenger(x - 30, y - 19);
+    }
     ctx.restore();
   }
 
@@ -758,6 +772,54 @@
     ctx.restore();
   }
 
+  function drawDeliveryEffect() {
+    if (!deliveryEffect) return;
+    const progress = Math.min(1, (worldTime - deliveryEffect.startedAt) / deliveryAnimationDuration);
+    const travelProgress = Math.min(1, progress / .62);
+    const easedTravel = travelProgress * travelProgress * (3 - 2 * travelProgress);
+    const passengerX = deliveryEffect.startX + (deliveryEffect.platform.x - 30 - deliveryEffect.startX) * easedTravel;
+    const passengerY = deliveryEffect.startY + (deliveryEffect.platform.y - 19 - deliveryEffect.startY) * easedTravel
+      - Math.sin(travelProgress * Math.PI) * 10;
+
+    ctx.save();
+    ctx.globalAlpha = progress < .72 ? 1 : Math.max(0, 1 - (progress - .72) / .28);
+    drawPassenger(passengerX, passengerY);
+    ctx.globalAlpha = 1 - progress;
+    ctx.strokeStyle = "#f4bd65";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(deliveryEffect.platform.x, deliveryEffect.platform.y - 20, 12 + progress * 34, 0, Math.PI * 2);
+    ctx.stroke();
+
+    for (let index = 0; index < 8; index++) {
+      const angle = index * Math.PI / 4 + progress * .7;
+      const radius = 16 + progress * 30;
+      const x = deliveryEffect.platform.x + Math.cos(angle) * radius;
+      const y = deliveryEffect.platform.y - 20 + Math.sin(angle) * radius * .55 - progress * 8;
+      const size = 2 + Math.sin(progress * Math.PI) * 1.5;
+      ctx.fillStyle = index % 2 === 0 ? "#fff3c9" : "#f4bd65";
+      ctx.beginPath();
+      ctx.moveTo(x, y - size * 2);
+      ctx.lineTo(x + size * .6, y - size * .6);
+      ctx.lineTo(x + size * 2, y);
+      ctx.lineTo(x + size * .6, y + size * .6);
+      ctx.lineTo(x, y + size * 2);
+      ctx.lineTo(x - size * .6, y + size * .6);
+      ctx.lineTo(x - size * 2, y);
+      ctx.lineTo(x - size * .6, y - size * .6);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    ctx.globalAlpha = 1 - progress;
+    ctx.fillStyle = "#fff";
+    ctx.font = "800 13px 'DM Sans', sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("+1 STAR", deliveryEffect.platform.x, deliveryEffect.platform.y - 58 - progress * 12);
+    ctx.restore();
+  }
+
   function drawLandingLine() {
     const target = passengerOnBoard ? destination : pickup;
     const distance = Math.hypot(taxi.x - target.x, taxi.y + 13 - target.y);
@@ -803,6 +865,7 @@
     drawLandingLine();
     for (const obstacle of obstacles) drawObstacle(obstacle);
     drawTaxi();
+    drawDeliveryEffect();
     drawToast();
     if (state === "paused") {
       ctx.fillStyle = "rgba(246,252,253,.28)";
