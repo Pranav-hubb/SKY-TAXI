@@ -14,6 +14,7 @@
   const pickupStateEl = $("#pickup-state");
   const destinationStateEl = $("#destination-state");
   const passengerCardEl = $("#passenger-card");
+  const interactionPromptEl = $("#interaction-prompt");
   const names = ["Lemon Drop", "Cloudberry", "Mango Isle", "Puffin Point", "Sunbeam Bay", "Dewdrop Dock", "Peachy Peak"];
   const keys = new Set();
   const touchKeys = new Set();
@@ -90,7 +91,24 @@
     const activeStop = passengerOnBoard ? destination : pickup;
     objectiveEl.textContent = interactionPlatform === activeStop
       ? `${passengerOnBoard ? "Drop-off" : "Pickup"} zone: ${interactionPlatform.name} - slow down to land`
-      : `${interactionPlatform.name} nearby - follow the route marker`;
+      : `${interactionPlatform.name} nearby - follow the marker to ${activeStop.name}`;
+  }
+
+  function updateInteractionPrompt() {
+    const inPickupZone = state === "playing" && !passengerOnBoard && interactionPlatform === pickup;
+    if (!inPickupZone) {
+      interactionPromptEl.classList.add("hidden");
+      return;
+    }
+
+    const speed = Math.hypot(taxi.vx, taxi.vy);
+    const message = isLandingReady(pickup)
+      ? "Press E to pick up passenger"
+      : speed >= landingSpeedLimit
+        ? "Slow down to land, then press E"
+        : "Land on the platform, then press E";
+    if (interactionPromptEl.textContent !== message) interactionPromptEl.textContent = message;
+    interactionPromptEl.classList.remove("hidden");
   }
 
   function updateRouteUI() {
@@ -132,6 +150,7 @@
     $("#pause-indicator").classList.add("hidden");
     setToast("Welcome aboard, captain!", 2400);
     updateRouteUI();
+    updateInteractionPrompt();
   }
 
   function endFlight(won) {
@@ -141,6 +160,7 @@
     $("#end-title").textContent = won ? "A lovely trip!" : "Let’s try that again.";
     $("#end-copy").textContent = won ? `You made ${score} ${score === 1 ? "star" : "stars"} and brought every passenger home.` : "A few too many bumps! Your passengers are safe and sound.";
     $("#end-overlay").classList.remove("hidden");
+    updateInteractionPrompt();
   }
 
   function togglePause() {
@@ -153,6 +173,7 @@
       state = "playing";
       $("#pause-indicator").classList.add("hidden");
     }
+    updateInteractionPrompt();
   }
 
   function active(name) {
@@ -178,28 +199,23 @@
   }
 
   function approachPlatform(platform) {
+    if (!isLandingReady(platform)) return false;
+    taxi.x = platform.x + 31;
+    taxi.y = platform.y - 31;
+    taxi.vx *= .45;
+    taxi.vy *= .45;
+    return true;
+  }
+
+  function isLandingReady(platform) {
     const dx = taxi.x - platform.x;
     const dy = taxi.y + 13 - platform.y;
     const distance = Math.hypot(dx, dy);
     const speed = Math.hypot(taxi.vx, taxi.vy);
-    if (distance < landingRadius && speed < landingSpeedLimit) {
-      taxi.x = platform.x + 31;
-      taxi.y = platform.y - 31;
-      taxi.vx *= .45;
-      taxi.vy *= .45;
-      return true;
-    }
-    return false;
+    return distance < landingRadius && speed < landingSpeedLimit;
   }
 
   function handleLanding() {
-    if (!passengerOnBoard && approachPlatform(pickup)) {
-      passengerOnBoard = true;
-      setToast("Passenger aboard! Off to " + destination.name + "!", 2600);
-      playChime(740);
-      updateRouteUI();
-      return;
-    }
     if (passengerOnBoard && approachPlatform(destination)) {
       score += 1;
       routeIndex += 1;
@@ -212,6 +228,15 @@
       destination = platforms[nextIndex];
       updateRouteUI();
     }
+  }
+
+  function tryPickupPassenger() {
+    if (state !== "playing" || passengerOnBoard || interactionPlatform !== pickup || !approachPlatform(pickup)) return;
+    passengerOnBoard = true;
+    setToast("Passenger aboard! Off to " + destination.name + "!", 2600);
+    playChime(740);
+    updateRouteUI();
+    updateInteractionPrompt();
   }
 
   function update(delta) {
@@ -284,6 +309,7 @@
     }
     updatePlatformInteraction();
     handleLanding();
+    updateInteractionPrompt();
   }
 
   function drawBackground() {
@@ -803,6 +829,10 @@
       keys.add(keyMap[event.code]);
     }
     if (event.code === "KeyP" && !event.repeat) togglePause();
+    if (event.code === "KeyE" && !event.repeat) {
+      event.preventDefault();
+      tryPickupPassenger();
+    }
     if (event.code === "Enter" && (state === "ready" || state === "ended")) newFlight();
   });
   window.addEventListener("keyup", (event) => {
