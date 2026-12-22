@@ -8,6 +8,7 @@
   const taxiCollisionShape = { halfWidth: 28, halfHeight: 16, centerYOffset: 2 };
   const taxiLandingPointOffsetY = taxiCollisionShape.centerYOffset + taxiCollisionShape.halfHeight;
   const deliveryAnimationDuration = 1050;
+  const pickupAnimationDuration = 760;
   const levelFlightDurations = Object.freeze({ 1: 120000, 2: 180000 });
   const standardMaxSpeed = 2.75;
   const boostMaxSpeed = 3.35;
@@ -91,6 +92,11 @@
     { x: 320, y: 440, s: .8, drift: 10, speed: .27 },
     { x: 930, y: 460, s: .9, drift: 8, speed: .24 }
   ];
+  const skySparkles = [
+    { x: 94, y: 106, phase: .2 }, { x: 355, y: 147, phase: 1.4 },
+    { x: 589, y: 88, phase: 2.3 }, { x: 892, y: 175, phase: 3.1 },
+    { x: 532, y: 236, phase: 4.2 }, { x: 82, y: 260, phase: 5.1 }
+  ];
   const obstacles = [
     { x: 272, y: 189, r: 21, phase: 1.1, type: "balloon", color: "#f49a9c" },
     { x: 511, y: 328, r: 23, phase: 2.4, type: "cloud", color: "#fff" },
@@ -116,6 +122,7 @@
   let destination = platforms[1];
   let interactionPlatform = null;
   let deliveryEffect = null;
+  let pickupEffect = null;
   let lastTime = 0;
   let worldTime = 0;
   let toast = "";
@@ -164,16 +171,22 @@
     if (muted) return;
     try {
       audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
-      const oscillator = audioContext.createOscillator();
-      const gain = audioContext.createGain();
-      oscillator.type = "sine";
-      oscillator.frequency.value = frequency;
-      gain.gain.setValueAtTime(.055, audioContext.currentTime);
-      gain.gain.exponentialRampToValueAtTime(.001, audioContext.currentTime + .28);
-      oscillator.connect(gain);
-      gain.connect(audioContext.destination);
-      oscillator.start();
-      oscillator.stop(audioContext.currentTime + .28);
+      const notes = frequency < 400
+        ? [{ pitch: frequency * .8, delay: 0, volume: .04 }, { pitch: frequency, delay: .08, volume: .035 }]
+        : [{ pitch: frequency, delay: 0, volume: .045 }, { pitch: frequency * 1.25, delay: .075, volume: .028 }];
+      for (const note of notes) {
+        const oscillator = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        const start = audioContext.currentTime + note.delay;
+        oscillator.type = frequency < 400 ? "triangle" : "sine";
+        oscillator.frequency.setValueAtTime(note.pitch, start);
+        gain.gain.setValueAtTime(note.volume, start);
+        gain.gain.exponentialRampToValueAtTime(.001, start + .24);
+        oscillator.connect(gain);
+        gain.connect(audioContext.destination);
+        oscillator.start(start);
+        oscillator.stop(start + .24);
+      }
     } catch (error) {
       console.warn("Audio is unavailable in this browser.", error);
     }
@@ -323,7 +336,14 @@
     const flightWon = state === GAME_STATE.WON;
     pickupNameEl.textContent = pickup.name;
     destinationNameEl.textContent = destination.name;
+    const scoreIncreased = Number(scoreEl.textContent) < score;
     scoreEl.textContent = String(score);
+    if (scoreIncreased) {
+      const scoreCard = $(".score-card");
+      scoreCard.classList.remove("score-pop");
+      void scoreCard.offsetWidth;
+      scoreCard.classList.add("score-pop");
+    }
     scoreCaptionEl.textContent = `${score} of ${requiredDeliveries} passenger ${requiredDeliveries === 1 ? "delivery" : "deliveries"} complete`;
     $(".route-card").classList.toggle("is-level2", isLevel2);
     singleRouteStopsEl.classList.toggle("hidden", isLevel2);
@@ -339,6 +359,7 @@
       const card = $(`#level2-target-${target.id}`);
       const status = $(`#level2-target-${target.id}-state`);
       card.classList.toggle("is-complete", target.completed);
+      card.classList.toggle("is-active", passengerOnBoard && !target.completed && target.platform === destination);
       status.textContent = target.completed ? "DELIVERED" : passengerOnBoard ? "OPEN" : "WAITING";
     }
     level2RouteNoteEl.textContent = flightWon
@@ -353,6 +374,8 @@
       : passengerOnBoard
         ? isLevel2 ? "Choose either open target." : "Enjoying the ride!"
         : isLevel2 && score > 0 ? "Return to Mango Isle." : "Ready when you are";
+    passengerCardEl.classList.toggle("is-aboard", passengerOnBoard);
+    passengerCardEl.classList.toggle("is-delivered", flightWon);
     passengerCardEl.querySelector(".passenger-heart").textContent = passengerOnBoard || flightWon ? "♥" : "♡";
     const progressValue = isLevel2 ? score : flightWon ? 2 : passengerOnBoard ? 1 : 0;
     const progressMaximum = isLevel2 ? requiredDeliveries : 2;
@@ -419,6 +442,7 @@
       : levelRoutes[currentLevel].destination;
     interactionPlatform = null;
     deliveryEffect = null;
+    pickupEffect = null;
     landingFeedbackKey = null;
     landingFeedbackUntil = 0;
     taxi.x = pickup.x + 39;
@@ -685,6 +709,7 @@
       startY: taxi.y - 2,
       startedAt: worldTime
     };
+    pickupEffect = null;
     score += 1;
     routeIndex += 1;
     passengerOnBoard = false;
@@ -714,6 +739,13 @@
 
   function tryPickupPassenger() {
     if (state !== GAME_STATE.PLAYING || passengerOnBoard || interactionPlatform !== pickup || !approachPlatform(pickup)) return;
+    pickupEffect = {
+      startX: pickup.x - 30,
+      startY: pickup.y - 19,
+      endX: taxi.x + 5,
+      endY: taxi.y - 4,
+      startedAt: worldTime
+    };
     passengerOnBoard = true;
     setToast(currentLevel === 2
       ? "Passenger aboard! Deliver to either open target."
@@ -739,6 +771,9 @@
     worldTime += delta;
     if (deliveryEffect && worldTime - deliveryEffect.startedAt >= deliveryAnimationDuration) {
       deliveryEffect = null;
+    }
+    if (pickupEffect && worldTime - pickupEffect.startedAt >= pickupAnimationDuration) {
+      pickupEffect = null;
     }
     let ax = 0;
     let ay = 0;
@@ -825,18 +860,45 @@
       const x = cloud.x + Math.sin(worldTime * .00016 * cloud.speed) * cloud.drift;
       drawCloud(x, cloud.y, cloud.s, .52);
     }
+    drawSkySparkles();
     drawBirds();
   }
 
   function drawCloud(x, y, scale, alpha = 1) {
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.fillStyle = "#fff";
+    const cloudFill = ctx.createLinearGradient(x, y - 18 * scale, x, y + 15 * scale);
+    cloudFill.addColorStop(0, "#fff");
+    cloudFill.addColorStop(1, "#e8f7fb");
+    ctx.fillStyle = cloudFill;
     ctx.beginPath();
     ctx.ellipse(x - 25 * scale, y + 5 * scale, 25 * scale, 13 * scale, 0, 0, Math.PI * 2);
     ctx.ellipse(x, y - 3 * scale, 29 * scale, 19 * scale, 0, 0, Math.PI * 2);
     ctx.ellipse(x + 25 * scale, y + 5 * scale, 24 * scale, 13 * scale, 0, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
+  }
+
+  function drawSkySparkles() {
+    ctx.save();
+    for (const sparkle of skySparkles) {
+      const pulse = .35 + (Math.sin(worldTime * .002 + sparkle.phase) + 1) * .22;
+      const drift = Math.sin(worldTime * .00035 + sparkle.phase) * 4;
+      const size = 1.4 + pulse;
+      ctx.globalAlpha = pulse;
+      ctx.fillStyle = "#fff";
+      ctx.beginPath();
+      ctx.moveTo(sparkle.x + drift, sparkle.y - size * 2);
+      ctx.lineTo(sparkle.x + drift + size * .55, sparkle.y - size * .55);
+      ctx.lineTo(sparkle.x + drift + size * 2, sparkle.y);
+      ctx.lineTo(sparkle.x + drift + size * .55, sparkle.y + size * .55);
+      ctx.lineTo(sparkle.x + drift, sparkle.y + size * 2);
+      ctx.lineTo(sparkle.x + drift - size * .55, sparkle.y + size * .55);
+      ctx.lineTo(sparkle.x + drift - size * 2, sparkle.y);
+      ctx.lineTo(sparkle.x + drift - size * .55, sparkle.y - size * .55);
+      ctx.closePath();
+      ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -999,6 +1061,20 @@
     ctx.save();
     if (activePlatform || routeDestination || level2Target || level2Pickup) {
       const pulse = 1 + Math.sin(worldTime * .005) * .045;
+      const glowColor = level2Target
+        ? level2Target.completed
+          ? "rgba(89,185,154,.13)"
+          : level2Target.id === "dewdrop" ? "rgba(229,178,84,.18)" : "rgba(88,185,154,.18)"
+        : level2Pickup || (!passengerOnBoard && platform === pickup)
+          ? "rgba(89,190,160,.17)"
+          : "rgba(236,179,89,.17)";
+      const glow = ctx.createRadialGradient(x, y, 4, x, y, w * .95);
+      glow.addColorStop(0, glowColor);
+      glow.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.ellipse(x, y + 3, w * .95, 40 * scale, 0, 0, Math.PI * 2);
+      ctx.fill();
       ctx.strokeStyle = level2Target
         ? level2Target.completed
           ? "rgba(89,185,154,.55)"
@@ -1008,12 +1084,15 @@
           : activePlatform
             ? (passengerOnBoard ? "rgba(236,179,89,.75)" : "rgba(89,190,160,.68)")
             : "rgba(236,179,89,.75)";
-      ctx.lineWidth = 2;
+      ctx.shadowColor = ctx.strokeStyle;
+      ctx.shadowBlur = activePlatform ? 10 : 4;
+      ctx.lineWidth = activePlatform ? 2.8 : 2;
       ctx.setLineDash([5, 5]);
       ctx.beginPath();
       ctx.ellipse(x, y + 4, w * .73 * pulse, 28 * pulse, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
+      ctx.shadowBlur = 0;
     }
     ctx.fillStyle = "rgba(83,137,151,.13)";
     ctx.beginPath();
@@ -1053,6 +1132,10 @@
         ? (passengerOnBoard ? "rgba(236,179,89,.8)" : "rgba(89,190,160,.8)")
         : "rgba(111,157,179,.7)";
       ctx.lineWidth = 1.5;
+      ctx.fillStyle = activeStop ? "rgba(89,190,160,.055)" : "rgba(111,157,179,.035)";
+      ctx.beginPath();
+      ctx.arc(x, y, platformInteractionRadius, 0, Math.PI * 2);
+      ctx.fill();
       ctx.setLineDash([4, 5]);
       ctx.beginPath();
       ctx.arc(x, y, platformInteractionRadius, 0, Math.PI * 2);
@@ -1299,7 +1382,9 @@
 
   function drawTaxi() {
     ctx.save();
-    ctx.translate(taxi.x, taxi.y + Math.sin(taxi.bob) * .7);
+    const speed = Math.hypot(taxi.vx, taxi.vy);
+    const boosted = active("boost");
+    ctx.translate(taxi.x, taxi.y + Math.sin(taxi.bob) * (.8 + Math.min(speed, 3) * .22));
     ctx.scale(taxi.facing, 1);
     ctx.rotate(taxi.angle);
     if (taxi.invulnerable > 0 && Math.floor(worldTime / 110) % 2 === 0) ctx.globalAlpha = .45;
@@ -1307,6 +1392,18 @@
     ctx.beginPath();
     ctx.ellipse(0, 18, 30, 5, 0, 0, Math.PI * 2);
     ctx.fill();
+    if (speed > .35) {
+      const flicker = 1 + Math.sin(worldTime * .045) * .18;
+      const flameLength = (4 + Math.min(speed, 3) * 1.6 + (boosted ? 5 : 0)) * flicker;
+      ctx.globalAlpha = .72;
+      ctx.fillStyle = boosted ? "#f5a46d" : "#8edbc9";
+      ctx.beginPath();
+      ctx.moveTo(-25, -2.5);
+      ctx.quadraticCurveTo(-28 - flameLength * .55, 0, -25, 2.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
     ctx.strokeStyle = "#557c92";
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -1315,7 +1412,7 @@
     ctx.stroke();
     ctx.save();
     ctx.translate(Math.sin(worldTime * .025) * 1.4, -23);
-    ctx.rotate(worldTime * .004);
+    ctx.rotate(worldTime * (.003 + speed * .0016 + (boosted ? .004 : 0)));
     ctx.fillStyle = "rgba(255,255,255,.8)";
     ctx.beginPath();
     ctx.ellipse(0, 0, 27, 2.2, 0, 0, Math.PI * 2);
@@ -1410,6 +1507,28 @@
       ctx.arc(0, 4, 3.5, Math.PI, 0);
       ctx.fill();
       ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function drawPickupEffect() {
+    if (!pickupEffect) return;
+    const progress = Math.min(1, (worldTime - pickupEffect.startedAt) / pickupAnimationDuration);
+    const eased = progress * progress * (3 - 2 * progress);
+    const x = pickupEffect.startX + (pickupEffect.endX - pickupEffect.startX) * eased;
+    const y = pickupEffect.startY + (pickupEffect.endY - pickupEffect.startY) * eased - Math.sin(progress * Math.PI) * 13;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, 1 - progress * .72);
+    drawPassenger(x, y);
+    for (let index = 0; index < 4; index++) {
+      const angle = index * Math.PI / 2 + worldTime * .004;
+      const radius = 8 + progress * 10;
+      const sparkleX = x + Math.cos(angle) * radius;
+      const sparkleY = y + Math.sin(angle) * radius;
+      ctx.fillStyle = index % 2 ? "#f4bd65" : "#fff";
+      ctx.beginPath();
+      ctx.arc(sparkleX, sparkleY, 1.4, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.restore();
   }
@@ -1510,6 +1629,7 @@
     }
     drawLevel2Hazards();
     for (const obstacle of staticObstacles) drawStaticObstacle(obstacle);
+    drawPickupEffect();
     drawTaxi();
     drawDeliveryEffect();
     drawToast();

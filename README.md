@@ -10,6 +10,7 @@ Open `index.html` in a modern browser. No install, build step, or network connec
 - Hold **Space** for a gentle boost.
 - Slow down in the marked pickup zone and press **E** when the prompt appears to board.
 - Press **P** to pause.
+- Use the top-right sound button to turn the synthesized flight sounds on or off.
 - Level 1 has two steps: pick up one passenger at Lemon Drop, then deliver them to Cloudberry before the two-minute timer runs out. The fixed rocks, barriers, and suspended structure introduce obstacle avoidance.
 - The victory screen shows your score and completion time. Continue unlocks Level 2; Restart Level 1 replays the route.
 - Restart flight and the result-screen retry both start the selected level with a fresh timer, score, passenger state, targets, and comfort hearts. Select the Sky Taxi logo or **Main menu** on a result screen to return to the level menu.
