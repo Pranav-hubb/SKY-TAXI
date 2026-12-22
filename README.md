@@ -9,7 +9,7 @@ Open `index.html` in a modern browser. No install, build step, or network connec
 - Use the arrow keys or **WASD** to steer.
 - Hold **Space** for a gentle boost.
 - Press **P** to pause.
-- Land slowly on the green pickup island, then follow the gold marker to your passenger's destination.
+- The footer identifies nearby platform interaction zones and returns to the route objective when you leave. Slow down inside the green pickup or gold drop-off zone to land.
 - On touch screens, use the on-screen arrow buttons.
 
 Avoid the floating balloons and clouds. You have three flight-comfort hearts; every safe delivery earns a star.

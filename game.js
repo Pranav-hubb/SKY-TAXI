@@ -2,6 +2,9 @@
   const canvas = document.querySelector("#game-canvas");
   const ctx = canvas.getContext("2d");
   const playBounds = { left: 34, top: 34, right: 926, bottom: 506 };
+  const platformInteractionRadius = 68;
+  const landingRadius = 41;
+  const landingSpeedLimit = 1.28;
   const $ = (selector) => document.querySelector(selector);
   const scoreEl = $("#score");
   const heartsEl = $("#hearts");
@@ -16,13 +19,13 @@
   const touchKeys = new Set();
   const taxi = { x: 147, y: 243, vx: 0, vy: 0, angle: 0, bob: 0, facing: 1, invulnerable: 0 };
   const platforms = [
-    { x: 105, y: 377, name: "Lemon Drop", color: "#f7c96b", size: 1.03 },
-    { x: 811, y: 340, name: "Cloudberry", color: "#81d0a6", size: 1.05 },
-    { x: 620, y: 188, name: "Mango Isle", color: "#f5a982", size: .91 },
-    { x: 345, y: 285, name: "Puffin Point", color: "#8fc7e8", size: .96 },
-    { x: 475, y: 448, name: "Sunbeam Bay", color: "#e9abce", size: 1 },
-    { x: 850, y: 132, name: "Dewdrop Dock", color: "#93c6b5", size: .88 },
-    { x: 160, y: 132, name: "Peachy Peak", color: "#f4b77a", size: .9 }
+    { x: 105, y: 377, name: "Lemon Drop", color: "#f7c96b", size: 1.03, landmark: "tree" },
+    { x: 811, y: 340, name: "Cloudberry", color: "#81d0a6", size: 1.05, landmark: "lighthouse" },
+    { x: 620, y: 188, name: "Mango Isle", color: "#f5a982", size: .91, landmark: "palm" },
+    { x: 345, y: 285, name: "Puffin Point", color: "#8fc7e8", size: .96, landmark: "windmill" },
+    { x: 475, y: 448, name: "Sunbeam Bay", color: "#e9abce", size: 1, landmark: "flowers" },
+    { x: 850, y: 132, name: "Dewdrop Dock", color: "#93c6b5", size: .88, landmark: "dock" },
+    { x: 160, y: 132, name: "Peachy Peak", color: "#f4b77a", size: .9, landmark: "flag" }
   ];
   const clouds = [
     { x: 237, y: 91, s: .95, drift: 8, speed: .23 },
@@ -44,6 +47,7 @@
   let routeIndex = 0;
   let pickup = platforms[0];
   let destination = platforms[1];
+  let interactionPlatform = null;
   let lastTime = 0;
   let worldTime = 0;
   let toast = "";
@@ -75,6 +79,20 @@
     }
   }
 
+  function updateObjectiveText() {
+    if (!interactionPlatform) {
+      objectiveEl.textContent = passengerOnBoard
+        ? `Deliver your passenger to ${destination.name}`
+        : `Pick up your passenger at ${pickup.name}`;
+      return;
+    }
+
+    const activeStop = passengerOnBoard ? destination : pickup;
+    objectiveEl.textContent = interactionPlatform === activeStop
+      ? `${passengerOnBoard ? "Drop-off" : "Pickup"} zone: ${interactionPlatform.name} - slow down to land`
+      : `${interactionPlatform.name} nearby - follow the route marker`;
+  }
+
   function updateRouteUI() {
     pickupNameEl.textContent = pickup.name;
     destinationNameEl.textContent = destination.name;
@@ -85,7 +103,7 @@
     destinationStateEl.textContent = passengerOnBoard ? "DROP OFF" : "NEXT";
     passengerCardEl.querySelector("small").textContent = passengerOnBoard ? "Enjoying the ride!" : "Ready when you are";
     passengerCardEl.querySelector(".passenger-heart").textContent = passengerOnBoard ? "♥" : "♡";
-    objectiveEl.textContent = passengerOnBoard ? `Deliver your passenger to ${destination.name}` : `Pick up your passenger at ${pickup.name}`;
+    updateObjectiveText();
     $("#canvas-hint").innerHTML = state === "playing" ? '<span class="hint-key">SPACE</span> gentle boost' : '<span class="hint-key">SPACE</span> gentle boost';
     const hearts = [...heartsEl.children];
     hearts.forEach((heart, index) => heart.classList.toggle("empty", index >= comfort));
@@ -100,6 +118,7 @@
     routeIndex = 0;
     pickup = platforms[0];
     destination = platforms[1];
+    interactionPlatform = null;
     taxi.x = pickup.x + 39;
     taxi.y = pickup.y - 54;
     taxi.vx = 0;
@@ -140,12 +159,30 @@
     return keys.has(name) || touchKeys.has(name);
   }
 
+  function updatePlatformInteraction() {
+    let nearestPlatform = null;
+    let nearestDistance = Infinity;
+    for (const platform of platforms) {
+      const distance = Math.hypot(taxi.x - platform.x, taxi.y + 13 - platform.y);
+      if (distance < nearestDistance) {
+        nearestDistance = distance;
+        nearestPlatform = platform;
+      }
+    }
+
+    const nextPlatform = nearestDistance < platformInteractionRadius ? nearestPlatform : null;
+    if (nextPlatform !== interactionPlatform) {
+      interactionPlatform = nextPlatform;
+      updateObjectiveText();
+    }
+  }
+
   function approachPlatform(platform) {
     const dx = taxi.x - platform.x;
     const dy = taxi.y + 13 - platform.y;
     const distance = Math.hypot(dx, dy);
     const speed = Math.hypot(taxi.vx, taxi.vy);
-    if (distance < 41 && speed < 1.28) {
+    if (distance < landingRadius && speed < landingSpeedLimit) {
       taxi.x = platform.x + 31;
       taxi.y = platform.y - 31;
       taxi.vx *= .45;
@@ -245,6 +282,7 @@
         }
       }
     }
+    updatePlatformInteraction();
     handleLanding();
   }
 
@@ -313,6 +351,135 @@
     ctx.restore();
   }
 
+  function drawPlatformLandmark(platform) {
+    const x = platform.x + 22 * platform.size;
+    const y = platform.y;
+    const scale = platform.size;
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    if (platform.landmark === "tree") {
+      ctx.strokeStyle = "#98704f";
+      ctx.lineWidth = 2 * scale;
+      ctx.beginPath();
+      ctx.moveTo(x, y - 5 * scale);
+      ctx.lineTo(x, y - 18 * scale);
+      ctx.stroke();
+      ctx.fillStyle = "#59b987";
+      for (const leaf of [[-5, -17], [0, -21], [5, -17]]) {
+        ctx.beginPath();
+        ctx.arc(x + leaf[0] * scale, y + leaf[1] * scale, 5 * scale, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = "#f3bd55";
+      ctx.beginPath();
+      ctx.arc(x - 3 * scale, y - 14 * scale, 1.6 * scale, 0, Math.PI * 2);
+      ctx.arc(x + 4 * scale, y - 19 * scale, 1.6 * scale, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (platform.landmark === "lighthouse") {
+      ctx.fillStyle = "#fff8e9";
+      roundRect(ctx, x - 5 * scale, y - 24 * scale, 10 * scale, 20 * scale, 2 * scale);
+      ctx.fill();
+      ctx.fillStyle = "#e98f82";
+      ctx.fillRect(x - 5 * scale, y - 15 * scale, 10 * scale, 4 * scale);
+      ctx.fillStyle = "#f2c56c";
+      ctx.fillRect(x - 7 * scale, y - 25 * scale, 14 * scale, 3 * scale);
+      ctx.fillStyle = "#7daebe";
+      ctx.fillRect(x - 2 * scale, y - 21 * scale, 4 * scale, 4 * scale);
+    } else if (platform.landmark === "palm") {
+      ctx.strokeStyle = "#a97852";
+      ctx.lineWidth = 2.5 * scale;
+      ctx.beginPath();
+      ctx.moveTo(x - 2 * scale, y - 5 * scale);
+      ctx.quadraticCurveTo(x + 2 * scale, y - 14 * scale, x, y - 22 * scale);
+      ctx.stroke();
+      ctx.strokeStyle = "#4da978";
+      ctx.lineWidth = 2 * scale;
+      ctx.beginPath();
+      ctx.moveTo(x, y - 21 * scale);
+      ctx.lineTo(x - 11 * scale, y - 25 * scale);
+      ctx.moveTo(x, y - 21 * scale);
+      ctx.lineTo(x + 11 * scale, y - 25 * scale);
+      ctx.moveTo(x, y - 21 * scale);
+      ctx.lineTo(x - 8 * scale, y - 17 * scale);
+      ctx.moveTo(x, y - 21 * scale);
+      ctx.lineTo(x + 8 * scale, y - 17 * scale);
+      ctx.stroke();
+    } else if (platform.landmark === "windmill") {
+      ctx.fillStyle = "#fff8e9";
+      ctx.beginPath();
+      ctx.moveTo(x - 5 * scale, y - 4 * scale);
+      ctx.lineTo(x - 3 * scale, y - 19 * scale);
+      ctx.lineTo(x + 3 * scale, y - 19 * scale);
+      ctx.lineTo(x + 5 * scale, y - 4 * scale);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#d99b42";
+      ctx.lineWidth = 1.5 * scale;
+      ctx.beginPath();
+      ctx.moveTo(x, y - 19 * scale);
+      ctx.lineTo(x, y - 29 * scale);
+      ctx.moveTo(x - 9 * scale, y - 24 * scale);
+      ctx.lineTo(x + 9 * scale, y - 24 * scale);
+      ctx.stroke();
+      ctx.fillStyle = "#e9a978";
+      ctx.beginPath();
+      ctx.arc(x, y - 24 * scale, 2 * scale, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (platform.landmark === "flowers") {
+      for (const flower of [[-5, -13, "#f5bb55"], [4, -17, "#f18f9a"], [12, -12, "#fff5dc"]]) {
+        const fx = x + flower[0] * scale;
+        const fy = y + flower[1] * scale;
+        ctx.strokeStyle = "#59ad7b";
+        ctx.lineWidth = 1.2 * scale;
+        ctx.beginPath();
+        ctx.moveTo(fx, y - 4 * scale);
+        ctx.lineTo(fx, fy);
+        ctx.stroke();
+        ctx.fillStyle = flower[2];
+        ctx.beginPath();
+        ctx.arc(fx, fy, 3 * scale, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (platform.landmark === "dock") {
+      ctx.strokeStyle = "#9c7756";
+      ctx.lineWidth = 2 * scale;
+      ctx.beginPath();
+      ctx.moveTo(x - 8 * scale, y - 14 * scale);
+      ctx.lineTo(x - 8 * scale, y - 4 * scale);
+      ctx.moveTo(x + 8 * scale, y - 14 * scale);
+      ctx.lineTo(x + 8 * scale, y - 4 * scale);
+      ctx.stroke();
+      ctx.fillStyle = "#d8aa6a";
+      for (let plank = 0; plank < 3; plank++) {
+        ctx.fillRect(x - 10 * scale, y - (14 - plank * 3) * scale, 20 * scale, 2 * scale);
+      }
+      ctx.fillStyle = "#fff8e9";
+      ctx.fillRect(x - 3 * scale, y - 22 * scale, 6 * scale, 7 * scale);
+    } else if (platform.landmark === "flag") {
+      ctx.strokeStyle = "#9c7756";
+      ctx.lineWidth = 2 * scale;
+      ctx.beginPath();
+      ctx.moveTo(x, y - 4 * scale);
+      ctx.lineTo(x, y - 25 * scale);
+      ctx.stroke();
+      ctx.fillStyle = "#ee8b83";
+      ctx.beginPath();
+      ctx.moveTo(x, y - 24 * scale);
+      ctx.lineTo(x + 12 * scale, y - 20 * scale);
+      ctx.lineTo(x, y - 16 * scale);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#fff5dc";
+      ctx.beginPath();
+      ctx.arc(x, y - 25 * scale, 2 * scale, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
   function drawPlatform(platform, activePlatform, routeDestination) {
     const x = platform.x;
     const y = platform.y;
@@ -357,6 +524,19 @@
       ctx.beginPath();
       ctx.ellipse(tx, y - 10 * scale, 7 * scale, 4 * scale, tuft, 0, Math.PI * 2);
       ctx.fill();
+    }
+    drawPlatformLandmark(platform);
+    if (platform === interactionPlatform) {
+      const activeStop = passengerOnBoard ? destination : pickup;
+      ctx.strokeStyle = platform === activeStop
+        ? (passengerOnBoard ? "rgba(236,179,89,.8)" : "rgba(89,190,160,.8)")
+        : "rgba(111,157,179,.7)";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 5]);
+      ctx.beginPath();
+      ctx.arc(x, y, platformInteractionRadius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
     }
     if (activePlatform) {
       ctx.fillStyle = "#fff";
