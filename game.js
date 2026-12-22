@@ -1,0 +1,601 @@
+(() => {
+  const canvas = document.querySelector("#game-canvas");
+  const ctx = canvas.getContext("2d");
+  const $ = (selector) => document.querySelector(selector);
+  const scoreEl = $("#score");
+  const heartsEl = $("#hearts");
+  const objectiveEl = $("#objective-text");
+  const pickupNameEl = $("#pickup-name");
+  const destinationNameEl = $("#destination-name");
+  const pickupStateEl = $("#pickup-state");
+  const destinationStateEl = $("#destination-state");
+  const passengerCardEl = $("#passenger-card");
+  const names = ["Lemon Drop", "Cloudberry", "Mango Isle", "Puffin Point", "Sunbeam Bay", "Dewdrop Dock", "Peachy Peak"];
+  const keys = new Set();
+  const touchKeys = new Set();
+  const taxi = { x: 147, y: 243, vx: 0, vy: 0, angle: 0, bob: 0, invulnerable: 0 };
+  const platforms = [
+    { x: 105, y: 377, name: "Lemon Drop", color: "#f7c96b", size: 1.03 },
+    { x: 811, y: 340, name: "Cloudberry", color: "#81d0a6", size: 1.05 },
+    { x: 620, y: 188, name: "Mango Isle", color: "#f5a982", size: .91 },
+    { x: 345, y: 285, name: "Puffin Point", color: "#8fc7e8", size: .96 },
+    { x: 475, y: 448, name: "Sunbeam Bay", color: "#e9abce", size: 1 },
+    { x: 850, y: 132, name: "Dewdrop Dock", color: "#93c6b5", size: .88 },
+    { x: 160, y: 132, name: "Peachy Peak", color: "#f4b77a", size: .9 }
+  ];
+  const clouds = [
+    { x: 237, y: 91, s: .95, drift: 8, speed: .23 },
+    { x: 471, y: 78, s: .72, drift: 12, speed: .31 },
+    { x: 740, y: 235, s: 1.12, drift: 9, speed: .2 },
+    { x: 320, y: 440, s: .8, drift: 10, speed: .27 },
+    { x: 930, y: 460, s: .9, drift: 8, speed: .24 }
+  ];
+  const obstacles = [
+    { x: 272, y: 189, r: 21, phase: 1.1, type: "balloon", color: "#f49a9c" },
+    { x: 511, y: 328, r: 23, phase: 2.4, type: "cloud", color: "#fff" },
+    { x: 720, y: 410, r: 18, phase: .3, type: "balloon", color: "#f0bf67" },
+    { x: 448, y: 113, r: 17, phase: 3.2, type: "cloud", color: "#fff" }
+  ];
+  let state = "ready";
+  let passengerOnBoard = false;
+  let score = 0;
+  let comfort = 3;
+  let routeIndex = 0;
+  let pickup = platforms[0];
+  let destination = platforms[1];
+  let lastTime = 0;
+  let worldTime = 0;
+  let toast = "";
+  let toastUntil = 0;
+  let muted = true;
+  let audioContext;
+
+  function setToast(message, duration = 1800) {
+    toast = message;
+    toastUntil = worldTime + duration;
+  }
+
+  function playChime(frequency = 660) {
+    if (muted) return;
+    try {
+      audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
+      const oscillator = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.value = frequency;
+      gain.gain.setValueAtTime(.055, audioContext.currentTime);
+      gain.gain.exponentialRampToValueAtTime(.001, audioContext.currentTime + .28);
+      oscillator.connect(gain);
+      gain.connect(audioContext.destination);
+      oscillator.start();
+      oscillator.stop(audioContext.currentTime + .28);
+    } catch (error) {
+      console.warn("Audio is unavailable in this browser.", error);
+    }
+  }
+
+  function updateRouteUI() {
+    pickupNameEl.textContent = pickup.name;
+    destinationNameEl.textContent = destination.name;
+    scoreEl.textContent = String(score);
+    $("#route-number").textContent = `ROUTE ${String(routeIndex + 1).padStart(2, "0")}`;
+    pickupStateEl.textContent = passengerOnBoard ? "ON BOARD" : "WAITING";
+    pickupStateEl.classList.toggle("destination-state", passengerOnBoard);
+    destinationStateEl.textContent = passengerOnBoard ? "DROP OFF" : "NEXT";
+    passengerCardEl.querySelector("small").textContent = passengerOnBoard ? "Enjoying the ride!" : "Ready when you are";
+    passengerCardEl.querySelector(".passenger-heart").textContent = passengerOnBoard ? "♥" : "♡";
+    objectiveEl.textContent = passengerOnBoard ? `Deliver your passenger to ${destination.name}` : `Pick up your passenger at ${pickup.name}`;
+    $("#canvas-hint").innerHTML = state === "playing" ? '<span class="hint-key">SPACE</span> gentle boost' : '<span class="hint-key">SPACE</span> gentle boost';
+    const hearts = [...heartsEl.children];
+    hearts.forEach((heart, index) => heart.classList.toggle("empty", index >= comfort));
+    heartsEl.setAttribute("aria-label", `${comfort} of 3 flight comfort hearts remaining`);
+  }
+
+  function newFlight() {
+    state = "playing";
+    passengerOnBoard = false;
+    score = 0;
+    comfort = 3;
+    routeIndex = 0;
+    pickup = platforms[0];
+    destination = platforms[1];
+    taxi.x = pickup.x + 39;
+    taxi.y = pickup.y - 54;
+    taxi.vx = 0;
+    taxi.vy = 0;
+    taxi.angle = 0;
+    taxi.invulnerable = 0;
+    keys.clear();
+    touchKeys.clear();
+    $("#start-overlay").classList.add("hidden");
+    $("#end-overlay").classList.add("hidden");
+    $("#pause-indicator").classList.add("hidden");
+    setToast("Welcome aboard, captain!", 2400);
+    updateRouteUI();
+  }
+
+  function endFlight(won) {
+    state = "ended";
+    $("#end-icon").textContent = won ? "🌤️" : "🛟";
+    $("#end-eyebrow").textContent = won ? "NICE FLYING" : "TIME FOR A SOFT LANDING";
+    $("#end-title").textContent = won ? "A lovely trip!" : "Let’s try that again.";
+    $("#end-copy").textContent = won ? `You made ${score} ${score === 1 ? "star" : "stars"} and brought every passenger home.` : "A few too many bumps! Your passengers are safe and sound.";
+    $("#end-overlay").classList.remove("hidden");
+  }
+
+  function togglePause() {
+    if (state === "playing") {
+      state = "paused";
+      $("#pause-indicator").classList.remove("hidden");
+      keys.clear();
+      touchKeys.clear();
+    } else if (state === "paused") {
+      state = "playing";
+      $("#pause-indicator").classList.add("hidden");
+    }
+  }
+
+  function active(name) {
+    return keys.has(name) || touchKeys.has(name);
+  }
+
+  function approachPlatform(platform) {
+    const dx = taxi.x - platform.x;
+    const dy = taxi.y + 13 - platform.y;
+    const distance = Math.hypot(dx, dy);
+    const speed = Math.hypot(taxi.vx, taxi.vy);
+    if (distance < 41 && speed < 1.28) {
+      taxi.x = platform.x + 31;
+      taxi.y = platform.y - 31;
+      taxi.vx *= .45;
+      taxi.vy *= .45;
+      return true;
+    }
+    return false;
+  }
+
+  function handleLanding() {
+    if (!passengerOnBoard && approachPlatform(pickup)) {
+      passengerOnBoard = true;
+      setToast("Passenger aboard! Off to " + destination.name + "!", 2600);
+      playChime(740);
+      updateRouteUI();
+      return;
+    }
+    if (passengerOnBoard && approachPlatform(destination)) {
+      score += 1;
+      routeIndex += 1;
+      setToast("Lovely landing! +1 star", 2300);
+      playChime(880);
+      passengerOnBoard = false;
+      pickup = destination;
+      let nextIndex = (platforms.indexOf(destination) + 2 + routeIndex) % platforms.length;
+      if (platforms[nextIndex] === pickup) nextIndex = (nextIndex + 1) % platforms.length;
+      destination = platforms[nextIndex];
+      updateRouteUI();
+    }
+  }
+
+  function update(delta) {
+    if (state !== "playing") return;
+    const dt = Math.min(delta, 34) / 16.667;
+    worldTime += delta;
+    let ax = 0;
+    let ay = 0;
+    if (active("left")) ax -= .15;
+    if (active("right")) ax += .15;
+    if (active("up")) ay -= .15;
+    if (active("down")) ay += .15;
+    if (active("boost")) {
+      ax *= 1.43;
+      ay *= 1.43;
+    }
+    taxi.vx = (taxi.vx + ax * dt) * Math.pow(.982, dt);
+    taxi.vy = (taxi.vy + ay * dt) * Math.pow(.982, dt);
+    const maxSpeed = active("boost") ? 3.65 : 2.95;
+    const speed = Math.hypot(taxi.vx, taxi.vy);
+    if (speed > maxSpeed) {
+      taxi.vx = taxi.vx / speed * maxSpeed;
+      taxi.vy = taxi.vy / speed * maxSpeed;
+    }
+    taxi.x += taxi.vx * dt;
+    taxi.y += taxi.vy * dt;
+    taxi.bob += delta * .006;
+    taxi.invulnerable = Math.max(0, taxi.invulnerable - delta);
+    taxi.angle += (Math.max(-.35, Math.min(.35, taxi.vy * .1)) - taxi.angle) * .12 * dt;
+
+    if (taxi.x < 22 || taxi.x > 938) {
+      taxi.x = Math.max(22, Math.min(938, taxi.x));
+      taxi.vx *= -.55;
+    }
+    if (taxi.y < 24 || taxi.y > 515) {
+      taxi.y = Math.max(24, Math.min(515, taxi.y));
+      taxi.vy *= -.55;
+    }
+    if (taxi.invulnerable <= 0) {
+      for (const obstacle of obstacles) {
+        const ox = obstacle.x + Math.sin(worldTime * .0007 + obstacle.phase) * 7;
+        const oy = obstacle.y + Math.cos(worldTime * .0008 + obstacle.phase) * 5;
+        if (Math.hypot(taxi.x - ox, taxi.y - oy) < obstacle.r + 15) {
+          comfort -= 1;
+          taxi.invulnerable = 1500;
+          taxi.vx *= -.68;
+          taxi.vy = Math.min(taxi.vy - 1.25, -1.6);
+          setToast(comfort > 0 ? "Bumpy clouds! Take it easy." : "A little turbulence!", 1800);
+          playChime(260);
+          heartsEl.children[Math.max(0, comfort)].classList.add("empty");
+          if (comfort <= 0) {
+            endFlight(false);
+          }
+          break;
+        }
+      }
+    }
+    handleLanding();
+  }
+
+  function drawBackground() {
+    const gradient = ctx.createLinearGradient(0, 0, 0, 540);
+    gradient.addColorStop(0, "#a9ddf2");
+    gradient.addColorStop(.66, "#d4eff5");
+    gradient.addColorStop(1, "#e5f5ee");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 960, 540);
+    const sun = ctx.createRadialGradient(785, 88, 8, 785, 88, 105);
+    sun.addColorStop(0, "rgba(255,247,205,.74)");
+    sun.addColorStop(1, "rgba(255,247,205,0)");
+    ctx.fillStyle = sun;
+    ctx.fillRect(660, 0, 250, 210);
+    ctx.fillStyle = "rgba(255,244,197,.87)";
+    ctx.beginPath();
+    ctx.arc(785, 88, 29, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.36)";
+    ctx.beginPath();
+    ctx.moveTo(0, 347); ctx.bezierCurveTo(150, 308, 220, 361, 350, 338);
+    ctx.bezierCurveTo(500, 306, 650, 364, 785, 332);
+    ctx.bezierCurveTo(860, 315, 917, 329, 960, 315);
+    ctx.lineTo(960, 540); ctx.lineTo(0, 540); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.24)";
+    ctx.beginPath();
+    ctx.moveTo(0, 423); ctx.bezierCurveTo(155, 394, 220, 431, 394, 412);
+    ctx.bezierCurveTo(572, 390, 699, 434, 830, 408);
+    ctx.bezierCurveTo(887, 396, 920, 404, 960, 395);
+    ctx.lineTo(960, 540); ctx.lineTo(0, 540); ctx.fill();
+    for (const cloud of clouds) {
+      const x = cloud.x + Math.sin(worldTime * .00016 * cloud.speed) * cloud.drift;
+      drawCloud(x, cloud.y, cloud.s, .52);
+    }
+    drawBirds();
+  }
+
+  function drawCloud(x, y, scale, alpha = 1) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    ctx.ellipse(x - 25 * scale, y + 5 * scale, 25 * scale, 13 * scale, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y - 3 * scale, 29 * scale, 19 * scale, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + 25 * scale, y + 5 * scale, 24 * scale, 13 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawBirds() {
+    ctx.save();
+    ctx.strokeStyle = "rgba(75,133,156,.54)";
+    ctx.lineWidth = 2;
+    ctx.lineCap = "round";
+    const offset = (worldTime * .025) % 75;
+    for (let i = 0; i < 3; i++) {
+      const x = 420 + i * 18 - offset;
+      const y = 225 + i * 7 + Math.sin(worldTime * .002 + i) * 2;
+      ctx.beginPath();
+      ctx.moveTo(x - 5, y);
+      ctx.quadraticCurveTo(x, y - 5, x + 5, y);
+      ctx.quadraticCurveTo(x + 10, y - 5, x + 15, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawPlatform(platform, activePlatform, routeDestination) {
+    const x = platform.x;
+    const y = platform.y;
+    const scale = platform.size;
+    const w = 79 * scale;
+    ctx.save();
+    if (activePlatform || routeDestination) {
+      const pulse = 1 + Math.sin(worldTime * .005) * .045;
+      ctx.strokeStyle = activePlatform
+        ? (passengerOnBoard ? "rgba(236,179,89,.75)" : "rgba(89,190,160,.68)")
+        : "rgba(236,179,89,.75)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.ellipse(x, y + 4, w * .73 * pulse, 28 * pulse, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.fillStyle = "rgba(83,137,151,.13)";
+    ctx.beginPath();
+    ctx.ellipse(x, y + 14, w * .78, 14 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#b58869";
+    ctx.beginPath();
+    ctx.moveTo(x - w * .65, y);
+    ctx.lineTo(x - w * .48, y + 25 * scale);
+    ctx.quadraticCurveTo(x, y + 42 * scale, x + w * .49, y + 25 * scale);
+    ctx.lineTo(x + w * .65, y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = platform.color;
+    ctx.beginPath();
+    ctx.ellipse(x, y, w * .7, 13 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.31)";
+    ctx.beginPath();
+    ctx.ellipse(x - 6, y - 3, w * .43, 4 * scale, -.04, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#5fba8c";
+    for (const tuft of [-.42, -.14, .23, .48]) {
+      const tx = x + w * tuft;
+      ctx.beginPath();
+      ctx.ellipse(tx, y - 10 * scale, 7 * scale, 4 * scale, tuft, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (activePlatform) {
+      ctx.fillStyle = "#fff";
+      ctx.beginPath();
+      ctx.arc(x, y - 25 * scale, 11 * scale, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = passengerOnBoard ? "#e4ae52" : "#51b999";
+      ctx.font = `bold ${11 * scale}px "DM Sans", sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(passengerOnBoard ? "↓" : "↑", x, y - 25 * scale);
+    }
+    ctx.fillStyle = "#59786f";
+    ctx.font = `600 ${9 * scale}px "DM Sans", sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    ctx.fillText(platform.name, x, y + 20 * scale);
+    if (!passengerOnBoard && platform === pickup) drawPassenger(x - 30, y - 19);
+    ctx.restore();
+  }
+
+  function drawPassenger(x, y) {
+    ctx.save();
+    ctx.fillStyle = "rgba(59,95,115,.1)";
+    ctx.beginPath();
+    ctx.ellipse(x, y + 11, 9, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#f3c7a0";
+    ctx.beginPath();
+    ctx.arc(x, y - 1, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#f08c76";
+    ctx.beginPath();
+    ctx.arc(x, y - 1, 5.2, Math.PI, 0);
+    ctx.lineTo(x + 5, y - 1);
+    ctx.fill();
+    ctx.fillStyle = "#7aafca";
+    ctx.beginPath();
+    ctx.roundRect(x - 5, y + 4, 10, 9, 4);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawObstacle(obstacle) {
+    const x = obstacle.x + Math.sin(worldTime * .0007 + obstacle.phase) * 7;
+    const y = obstacle.y + Math.cos(worldTime * .0008 + obstacle.phase) * 5;
+    ctx.save();
+    if (obstacle.type === "balloon") {
+      ctx.strokeStyle = "#ca8d78";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x, y + obstacle.r - 3);
+      ctx.quadraticCurveTo(x - 3, y + obstacle.r + 9, x + 2, y + obstacle.r + 15);
+      ctx.stroke();
+      ctx.fillStyle = obstacle.color;
+      ctx.beginPath();
+      ctx.ellipse(x, y, obstacle.r * .72, obstacle.r, -.12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,.68)";
+      ctx.beginPath();
+      ctx.ellipse(x - 5, y - 6, 4, 7, -.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.beginPath();
+      ctx.moveTo(x - 4, y - 1); ctx.lineTo(x, y + 1); ctx.lineTo(x - 4, y + 3);
+      ctx.moveTo(x + 1, y - 1); ctx.lineTo(x + 5, y + 1); ctx.lineTo(x + 1, y + 3);
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.2; ctx.stroke();
+    } else {
+      drawCloud(x, y, .64, .96);
+      ctx.fillStyle = "#8bafbd";
+      ctx.beginPath();
+      ctx.arc(x - 2, y + 1, 1.25, 0, Math.PI * 2);
+      ctx.arc(x + 6, y + 1, 1.25, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawTaxi() {
+    ctx.save();
+    ctx.translate(taxi.x, taxi.y + Math.sin(taxi.bob) * .7);
+    ctx.rotate(taxi.angle);
+    if (taxi.invulnerable > 0 && Math.floor(worldTime / 110) % 2 === 0) ctx.globalAlpha = .45;
+    ctx.fillStyle = "rgba(65,116,139,.15)";
+    ctx.beginPath();
+    ctx.ellipse(0, 18, 30, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#557c92";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-14, -17); ctx.lineTo(14, -17);
+    ctx.moveTo(0, -17); ctx.lineTo(0, -23);
+    ctx.stroke();
+    ctx.save();
+    ctx.translate(Math.sin(worldTime * .025) * 1.4, -23);
+    ctx.rotate(Math.sin(worldTime * .03) * .2);
+    ctx.fillStyle = "rgba(255,255,255,.8)";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 27, 2.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    ctx.ellipse(-22, 0, 5, 2.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(22, 0, 5, 2.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = "#f8c861";
+    ctx.beginPath();
+    ctx.moveTo(-27, 6);
+    ctx.quadraticCurveTo(-28, -5, -17, -8);
+    ctx.lineTo(10, -8);
+    ctx.quadraticCurveTo(21, -7, 26, 4);
+    ctx.lineTo(28, 8);
+    ctx.quadraticCurveTo(27, 14, 20, 14);
+    ctx.lineTo(-19, 14);
+    ctx.quadraticCurveTo(-28, 14, -27, 6);
+    ctx.fill();
+    ctx.fillStyle = "#fff7e2";
+    ctx.beginPath();
+    ctx.moveTo(-15, -6);
+    ctx.quadraticCurveTo(-14, -3, -13, 3);
+    ctx.lineTo(-2, 3);
+    ctx.lineTo(-2, -6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#dff4f5";
+    ctx.beginPath();
+    ctx.moveTo(1, -6); ctx.lineTo(10, -6);
+    ctx.quadraticCurveTo(17, -5, 20, 3);
+    ctx.lineTo(1, 3); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#e5a944";
+    ctx.fillRect(-18, 9, 8, 3);
+    ctx.fillRect(13, 9, 8, 3);
+    ctx.fillStyle = "#55768a";
+    for (const wheelX of [-17, 16]) {
+      ctx.beginPath();
+      ctx.arc(wheelX, 14, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#eff8f8";
+      ctx.beginPath();
+      ctx.arc(wheelX, 14, 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#55768a";
+    }
+    if (passengerOnBoard) drawPassenger(5, -2);
+    ctx.restore();
+  }
+
+  function drawLandingLine() {
+    const target = passengerOnBoard ? destination : pickup;
+    const distance = Math.hypot(taxi.x - target.x, taxi.y + 13 - target.y);
+    if (distance < 104) {
+      const progress = Math.max(0, Math.min(1, (104 - distance) / 63));
+      ctx.save();
+      ctx.strokeStyle = passengerOnBoard ? "rgba(224,169,85,.72)" : "rgba(71,175,145,.72)";
+      ctx.lineWidth = 3;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.arc(target.x, target.y, 37, -Math.PI / 2, -Math.PI / 2 + progress * Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawToast() {
+    if (!toast || worldTime > toastUntil || state !== "playing") return;
+    ctx.save();
+    ctx.font = "700 13px 'DM Sans', sans-serif";
+    const width = ctx.measureText(toast).width + 30;
+    ctx.fillStyle = "rgba(255,255,255,.91)";
+    roundRect(ctx, 480 - width / 2, 23, width, 34, 12);
+    ctx.fill();
+    ctx.fillStyle = "#42647a";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(toast, 480, 40);
+    ctx.restore();
+  }
+
+  function roundRect(context, x, y, width, height, radius) {
+    context.beginPath();
+    context.roundRect(x, y, width, height, radius);
+  }
+
+  function render() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    drawBackground();
+    for (const platform of platforms) {
+      drawPlatform(platform, platform === (passengerOnBoard ? destination : pickup), platform === destination);
+    }
+    drawLandingLine();
+    for (const obstacle of obstacles) drawObstacle(obstacle);
+    drawTaxi();
+    drawToast();
+    if (state === "paused") {
+      ctx.fillStyle = "rgba(246,252,253,.28)";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+  }
+
+  function frame(timestamp) {
+    const delta = lastTime ? timestamp - lastTime : 16;
+    lastTime = timestamp;
+    update(delta);
+    render();
+    requestAnimationFrame(frame);
+  }
+
+  const keyMap = {
+    ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
+    ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down",
+    Space: "boost"
+  };
+  window.addEventListener("keydown", (event) => {
+    if (keyMap[event.code]) {
+      event.preventDefault();
+      keys.add(keyMap[event.code]);
+    }
+    if (event.code === "KeyP" && !event.repeat) togglePause();
+    if (event.code === "Enter" && (state === "ready" || state === "ended")) newFlight();
+  });
+  window.addEventListener("keyup", (event) => {
+    if (keyMap[event.code]) keys.delete(keyMap[event.code]);
+  });
+  window.addEventListener("blur", () => {
+    keys.clear();
+    touchKeys.clear();
+  });
+  document.querySelectorAll("[data-control]").forEach((button) => {
+    const key = button.dataset.control;
+    button.addEventListener("pointerdown", (event) => {
+      event.preventDefault();
+      touchKeys.add(key);
+      button.setPointerCapture(event.pointerId);
+    });
+    const release = () => touchKeys.delete(key);
+    button.addEventListener("pointerup", release);
+    button.addEventListener("pointercancel", release);
+    button.addEventListener("lostpointercapture", release);
+  });
+  $("#start-button").addEventListener("click", newFlight);
+  $("#again-button").addEventListener("click", newFlight);
+  $("#restart-button").addEventListener("click", newFlight);
+  $("#sound-button").addEventListener("click", () => {
+    muted = !muted;
+    $("#sound-button").setAttribute("aria-label", muted ? "Unmute sound" : "Mute sound");
+    $("#sound-button").title = muted ? "Turn sound on" : "Turn sound off";
+    $("#sound-button").innerHTML = muted
+      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4Z"/><path d="m17 9 5 6m0-6-5 6"/></svg>'
+      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4Z"/><path d="M16 9a5 5 0 0 1 0 6M18.5 6.5a9 9 0 0 1 0 11"/></svg>';
+    if (!muted) playChime(660);
+  });
+
+  updateRouteUI();
+  requestAnimationFrame(frame);
+})();

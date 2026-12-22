@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#ddf5ff">
+    <title>Sky Taxi — A little ride above the clouds</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <main class="game-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Sky Taxi home">
+          <span class="brand-mark" aria-hidden="true">✦</span>
+          <span>sky<span class="brand-light">taxi</span></span>
+        </a>
+        <div class="topbar-note"><span class="live-dot"></span> A little ride above the clouds</div>
+        <button class="icon-button" id="sound-button" type="button" aria-label="Mute sound" title="Toggle sound">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4Z"/><path d="M16 9a5 5 0 0 1 0 6M18.5 6.5a9 9 0 0 1 0 11"/></svg>
+        </button>
+      </header>
+
+      <section class="game-layout" aria-label="Sky Taxi game">
+        <div class="play-column">
+          <div class="game-heading">
+            <div>
+              <p class="eyebrow">YOUR LITTLE AIRLINE</p>
+              <h1>Ready for <span>takeoff?</span></h1>
+            </div>
+            <div class="flight-badge"><span aria-hidden="true">☀</span> DAY FLIGHT</div>
+          </div>
+
+          <div class="canvas-wrap">
+            <canvas id="game-canvas" width="960" height="540" aria-label="Sky Taxi playfield. Fly between floating islands, pick up a passenger, and deliver them to the marked island."></canvas>
+            <div class="screen-overlay" id="start-overlay">
+              <div class="overlay-card">
+                <div class="overlay-icon" aria-hidden="true">🚕</div>
+                <p class="eyebrow">YOUR FIRST FLIGHT</p>
+                <h2>Cloud nine<br>is just a ride away.</h2>
+                <p class="overlay-copy">Pick up a passenger, dodge the puffy clouds, and land on their sunny destination.</p>
+                <button class="primary-button" id="start-button" type="button">Let’s fly <span aria-hidden="true">↗</span></button>
+                <p class="tiny-note">No rush. Just enjoy the view.</p>
+              </div>
+            </div>
+            <div class="screen-overlay hidden" id="end-overlay" aria-live="polite">
+              <div class="overlay-card">
+                <div class="overlay-icon" id="end-icon" aria-hidden="true">🌤️</div>
+                <p class="eyebrow" id="end-eyebrow">NICE FLYING</p>
+                <h2 id="end-title">A lovely trip!</h2>
+                <p class="overlay-copy" id="end-copy">Your passenger made it home.</p>
+                <button class="primary-button" id="again-button" type="button">Fly again <span aria-hidden="true">↗</span></button>
+              </div>
+            </div>
+            <div class="pause-indicator hidden" id="pause-indicator">PAUSED <span>·</span> Press P to resume</div>
+            <div class="canvas-hint" id="canvas-hint"><span class="hint-key">SPACE</span> gentle boost</div>
+            <div class="touch-controls" aria-label="Touch flight controls">
+              <button type="button" data-control="left" aria-label="Fly left">←</button>
+              <div class="touch-mid">
+                <button type="button" data-control="up" aria-label="Fly up">↑</button>
+                <button type="button" data-control="down" aria-label="Fly down">↓</button>
+              </div>
+              <button type="button" data-control="right" aria-label="Fly right">→</button>
+            </div>
+          </div>
+
+          <div class="game-footer">
+            <div class="objective"><span class="objective-icon" aria-hidden="true">✦</span><span id="objective-text">Your next ride is waiting!</span></div>
+            <button class="text-button" id="restart-button" type="button">↻ <span>Restart flight</span></button>
+          </div>
+        </div>
+
+        <aside class="flight-panel" aria-label="Flight information">
+          <div class="panel-top">
+            <div class="panel-label">FLIGHT DETAILS</div>
+            <div class="route-number" id="route-number">ROUTE 01</div>
+          </div>
+          <div class="score-card">
+            <div class="score-top"><span>FARES EARNED</span><span class="coin" aria-hidden="true">✦</span></div>
+            <div class="score-value"><span id="score">0</span><small>stars</small></div>
+            <div class="score-caption">Every happy landing counts</div>
+          </div>
+          <div class="route-card">
+            <div class="section-title">TODAY’S ROUTE <span class="route-line"></span></div>
+            <div class="route-stop">
+              <div class="stop-marker pickup-marker"><span></span></div>
+              <div class="stop-info"><span class="stop-label">PICK UP</span><strong id="pickup-name">Lemon Drop</strong></div>
+              <span class="stop-state" id="pickup-state">WAITING</span>
+            </div>
+            <div class="route-connector"><span></span></div>
+            <div class="route-stop">
+              <div class="stop-marker destination-marker"><span></span></div>
+              <div class="stop-info"><span class="stop-label">DROP OFF</span><strong id="destination-name">Cloudberry</strong></div>
+              <span class="stop-state destination-state" id="destination-state">NEXT</span>
+            </div>
+            <div class="passenger-card" id="passenger-card">
+              <span class="passenger-avatar" aria-hidden="true">🧑‍🚀</span>
+              <span><strong>Passenger</strong><small>Ready when you are</small></span>
+              <span class="passenger-heart" aria-hidden="true">♡</span>
+            </div>
+          </div>
+          <div class="controls-card">
+            <div class="section-title">HOW TO FLY <span class="sparkle" aria-hidden="true">✧</span></div>
+            <div class="control-row"><span class="key-group"><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span><span>Steer your taxi</span></div>
+            <div class="control-row"><kbd class="wide-key">SPACE</kbd><span>Gentle boost</span></div>
+            <div class="control-row"><kbd class="wide-key">P</kbd><span>Pause for a breather</span></div>
+            <div class="easy-note"><span aria-hidden="true">☁</span> Slow down and land on a platform to pick up or drop off.</div>
+          </div>
+          <div class="lives-row">
+            <span>FLIGHT COMFORT</span>
+            <div class="hearts" id="hearts" aria-label="Three comfort hearts"><span>♥</span><span>♥</span><span>♥</span></div>
+          </div>
+        </aside>
+      </section>
+      <footer class="page-footer"><span>Made for unhurried adventures</span><span>✦ &nbsp; SKY TAXI AIRWAYS</span></footer>
+    </main>
+    <script src="game.js"></script>
+  </body>
+</html>
