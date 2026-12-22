@@ -56,9 +56,23 @@ h1 span { color: #55bda7; }
 .tutorial-steps li:nth-child(2) > span { background: #fff4e5; color: #d7a54f; }
 .tutorial-steps strong { color: #486477; }
 .tutorial-steps kbd { min-width: 19px; height: 19px; vertical-align: middle; }
+.level2-notice { display: flex; align-items: center; gap: 10px; margin: 4px 0 15px; padding: 11px; border: 1px solid #dff1e9; border-radius: 10px; background: #f3fbf7; text-align: left; }
+.level2-notice > span { display: grid; width: 28px; height: 28px; flex: 0 0 28px; place-items: center; border-radius: 9px; background: #e2f5eb; color: #52b79b; font-size: 15px; font-weight: 900; }
+.level2-notice div { display: flex; flex-direction: column; gap: 3px; }
+.level2-notice strong { color: #4a9e85; font-size: 9px; letter-spacing: .7px; }
+.level2-notice small { color: #8299a5; font-size: 10px; line-height: 1.4; }
 .primary-button { min-width: 152px; padding: 11px 16px; border: 0; border-radius: 10px; background: #58c4a9; box-shadow: 0 5px 12px rgba(73,186,157,.23); color: white; font-size: 12px; font-weight: 800; cursor: pointer; transition: transform .16s ease, background .16s ease; }
 .primary-button span { margin-left: 9px; font-size: 16px; vertical-align: -1px; }
 .primary-button:hover { transform: translateY(-2px); background: #44b798; }
+.end-actions { display: flex; justify-content: center; gap: 8px; margin-top: 13px; }
+.end-actions .primary-button, .end-actions .secondary-button { min-width: 126px; padding: 9px 12px; }
+.secondary-button { border: 1px solid #dfeaed; border-radius: 10px; background: #f8fbfc; color: #607989; font-size: 11px; font-weight: 800; cursor: pointer; transition: background .16s ease, border-color .16s ease; }
+.secondary-button:hover { border-color: #c9dddf; background: #f0f8f8; }
+.completion-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 13px; padding: 10px; border: 1px solid #edf2f2; border-radius: 10px; background: #f8fbfb; }
+.completion-stats > div { display: flex; flex-direction: column; gap: 4px; }
+.completion-stats > div + div { padding-left: 10px; border-left: 1px solid #e4eded; }
+.completion-stats span { color: #8ba2ac; font-size: 7px; font-weight: 800; letter-spacing: .8px; }
+.completion-stats strong { color: #36586e; font-family: Nunito, sans-serif; font-size: 18px; font-weight: 900; font-variant-numeric: tabular-nums; }
 .primary-button:focus-visible, button:focus-visible { outline: 3px solid #f3bb64; outline-offset: 3px; }
 .tiny-note { margin: 11px 0 0; color: #9aabba; font-size: 10px; }
 .canvas-hint { position: absolute; right: 12px; bottom: 11px; display: flex; align-items: center; gap: 6px; color: rgba(48,85,107,.66); font-size: 10px; font-weight: 700; }
@@ -191,7 +205,19 @@ kbd { display: inline-grid; min-width: 20px; height: 20px; place-items: center; 
   #start-overlay .tutorial-steps li { gap: 6px; font-size: 9px; line-height: 1.2; }
   #start-overlay .tutorial-steps li > span { width: 16px; height: 16px; flex-basis: 16px; font-size: 9px; }
   #start-overlay .tutorial-steps kbd { min-width: 16px; height: 16px; }
+  #start-overlay .level2-notice { margin: 4px 0 6px; padding: 6px; }
   #start-overlay .primary-button { min-width: 126px; padding: 7px 11px; font-size: 10px; }
+  #end-overlay .overlay-card { padding: 5px 14px 4px; }
+  #end-overlay .overlay-icon { width: 30px; height: 30px; margin-bottom: 3px; font-size: 17px; }
+  #end-overlay .eyebrow { margin-bottom: 3px; font-size: 8px; }
+  #end-overlay .overlay-card h2 { font-size: 18px; line-height: 1; }
+  #end-overlay .overlay-copy { margin: 4px auto 0; font-size: 9px; }
+  .completion-stats { gap: 5px; margin-top: 6px; padding: 6px; }
+  .completion-stats > div + div { padding-left: 6px; }
+  .completion-stats strong { font-size: 15px; }
+  .end-actions { gap: 6px; margin-top: 6px; }
+  .end-actions .primary-button, .end-actions .secondary-button { min-width: 0; flex: 1; padding: 7px 6px; font-size: 9px; }
+  .end-actions .primary-button span { margin-left: 4px; font-size: 12px; }
 }
 @media (max-width: 360px) {
   #start-overlay .overlay-card { padding: 6px 10px; }
@@ -202,6 +228,14 @@ kbd { display: inline-grid; min-width: 20px; height: 20px; place-items: center; 
   #start-overlay .tutorial-steps li { font-size: 8px; }
   #start-overlay .tutorial-steps li > span { width: 14px; height: 14px; flex-basis: 14px; font-size: 8px; }
   #start-overlay .primary-button { min-width: 116px; padding: 5px 9px; }
+  #end-overlay .overlay-card { padding: 6px 10px; }
+  #end-overlay .overlay-icon { display: none; }
+  #end-overlay .eyebrow { font-size: 7px; }
+  #end-overlay .overlay-card h2 { font-size: 16px; }
+  #end-overlay .overlay-copy { font-size: 8px; }
+  .completion-stats span { font-size: 6px; }
+  .completion-stats strong { font-size: 13px; }
+  .end-actions .primary-button, .end-actions .secondary-button { padding: 6px 4px; font-size: 8px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

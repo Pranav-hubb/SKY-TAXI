@@ -19,13 +19,21 @@
     ready: ["playing"],
     playing: ["paused", "won", "lost"],
     paused: ["playing"],
-    won: ["playing"],
+    won: ["playing", "ready"],
     lost: ["playing"]
   };
+  const level2UnlockKey = "skyTaxi.level2Unlocked";
   const $ = (selector) => document.querySelector(selector);
   const scoreEl = $("#score");
   const scoreCaptionEl = $("#score-caption");
   const tutorialTipEl = $("#tutorial-tip");
+  const startEyebrowEl = $("#start-eyebrow");
+  const startTitleEl = $("#start-title");
+  const startCopyEl = $("#start-copy");
+  const tutorialStepsEl = $("#tutorial-steps");
+  const level2NoticeEl = $("#level2-notice");
+  const startButtonLabelEl = $("#start-button-label");
+  const startNoteEl = $("#start-note");
   const remainingTimeEl = $("#remaining-time");
   const timerCardEl = $("#timer-card");
   const heartsEl = $("#hearts");
@@ -73,6 +81,7 @@
     { type: "suspended", x: 645, y: 350, width: 68, height: 50 }
   ];
   let state = GAME_STATE.READY;
+  let level2Unlocked = localStorage.getItem(level2UnlockKey) === "true";
   let passengerOnBoard = false;
   let score = 0;
   let remainingTime = flightDuration;
@@ -92,6 +101,23 @@
   function setToast(message, duration = 1800) {
     toast = message;
     toastUntil = worldTime + duration;
+  }
+
+  function formatClock(totalSeconds) {
+    const seconds = Math.max(0, Math.floor(totalSeconds));
+    const minutes = Math.floor(seconds / 60);
+    return `${String(minutes).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+  }
+
+  function updateReadyScreen() {
+    if (!level2Unlocked) return;
+    startEyebrowEl.textContent = "LEVEL 2 UNLOCKED";
+    startTitleEl.textContent = "Your next route awaits.";
+    startCopyEl.textContent = "Level 2 is unlocked. Its new route will be available in a future update; you can replay Level 1 anytime.";
+    tutorialStepsEl.classList.add("hidden");
+    level2NoticeEl.classList.remove("hidden");
+    startButtonLabelEl.textContent = "Replay Level 1";
+    startNoteEl.textContent = "Level 1 remains available.";
   }
 
   function playChime(frequency = 660) {
@@ -139,7 +165,7 @@
     const totalSeconds = Math.ceil(remainingTime / 1000);
     const minutes = Math.floor(totalSeconds / 60);
     const seconds = totalSeconds % 60;
-    const display = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+    const display = formatClock(totalSeconds);
     if (remainingTimeEl.textContent !== display) {
       remainingTimeEl.textContent = display;
       remainingTimeEl.setAttribute("aria-label", `${minutes} minute${minutes === 1 ? "" : "s"} ${seconds} second${seconds === 1 ? "" : "s"} remaining`);
@@ -243,15 +269,28 @@
     const won = outcome === GAME_STATE.WON;
     transitionTo(outcome);
     const passengerLabel = requiredDeliveries === 1 ? "passenger" : "passengers";
+    $("#completion-stats").classList.toggle("hidden", !won);
+    $("#completion-score").textContent = `${score} ${score === 1 ? "star" : "stars"}`;
+    $("#completion-time").textContent = formatClock((flightDuration - remainingTime) / 1000);
+    $("#continue-button").classList.toggle("hidden", !won);
+    $("#again-button-label").textContent = won ? "Restart Level 1" : "Retry Level 1";
     $("#end-icon").textContent = won ? "🌤️" : reason === "time" ? "⏱️" : "🛟";
     $("#end-eyebrow").textContent = won ? "NICE FLYING" : reason === "time" ? "TIME’S UP" : "TIME FOR A SOFT LANDING";
-    $("#end-title").textContent = won ? "A lovely trip!" : reason === "time" ? "Your flight time ran out." : "Let’s try that again.";
+    $("#end-title").textContent = won ? "Level 1 complete!" : reason === "time" ? "Your flight time ran out." : "Let’s try that again.";
     $("#end-copy").textContent = won
       ? `You completed Level 1 and delivered your passenger with ${score} star.`
       : reason === "time"
         ? `You delivered ${score} of ${requiredDeliveries} ${passengerLabel}. Fly again to complete the route.`
         : `You delivered ${score} of ${requiredDeliveries} ${passengerLabel}. Your passenger is safe and sound.`;
     updateRouteUI();
+  }
+
+  function continueToLevel2() {
+    if (state !== GAME_STATE.WON) return;
+    localStorage.setItem(level2UnlockKey, "true");
+    level2Unlocked = true;
+    updateReadyScreen();
+    transitionTo(GAME_STATE.READY);
   }
 
   function togglePause() {
@@ -1138,6 +1177,7 @@
   });
   $("#start-button").addEventListener("click", newFlight);
   $("#again-button").addEventListener("click", newFlight);
+  $("#continue-button").addEventListener("click", continueToLevel2);
   $("#restart-button").addEventListener("click", newFlight);
   $("#sound-button").addEventListener("click", () => {
     muted = !muted;
@@ -1149,6 +1189,7 @@
     if (!muted) playChime(660);
   });
 
+  updateReadyScreen();
   updateRouteUI();
   requestAnimationFrame(frame);
 })();
