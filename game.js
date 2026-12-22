@@ -5,6 +5,7 @@
   const platformInteractionRadius = 68;
   const landingRadius = 41;
   const landingSpeedLimit = 1.28;
+  const taxiCollisionShape = { halfWidth: 28, halfHeight: 16, centerYOffset: 2 };
   const deliveryAnimationDuration = 1050;
   const flightDuration = 120000;
   const GAME_STATE = Object.freeze({
@@ -115,12 +116,21 @@
   let worldTime = 0;
   let toast = "";
   let toastUntil = 0;
+  let landingFeedbackKey = null;
+  let landingFeedbackUntil = 0;
   let muted = true;
   let audioContext;
 
   function setToast(message, duration = 1800) {
     toast = message;
     toastUntil = worldTime + duration;
+  }
+
+  function setLandingFeedback(key, message, duration = 1500) {
+    if (landingFeedbackKey === key && worldTime < landingFeedbackUntil) return;
+    landingFeedbackKey = key;
+    landingFeedbackUntil = worldTime + duration;
+    setToast(message, duration);
   }
 
   function getRequiredDeliveries() {
@@ -237,13 +247,26 @@
     }
 
     if (currentLevel === 2) {
-      const target = passengerOnBoard && level2DeliveryTargets.find((objective) =>
-        !objective.completed && objective.platform === interactionPlatform
-      );
-      if (target) {
-        const message = isLandingReady(target.platform)
-          ? `Land to deliver at ${target.platform.name}`
-          : `Slow down to deliver at ${target.platform.name}`;
+      if (passengerOnBoard && interactionPlatform) {
+        const target = level2DeliveryTargets.find((objective) =>
+          !objective.completed && objective.platform === interactionPlatform
+        );
+        if (target) {
+          const message = isLandingReady(target.platform)
+            ? `Land to deliver at ${target.platform.name}`
+            : Math.hypot(taxi.vx, taxi.vy) >= landingSpeedLimit
+              ? `Slow down to land at ${target.platform.name}`
+              : `Center over ${target.platform.name} to land`;
+          interactionPromptEl.textContent = message;
+          interactionPromptEl.classList.remove("hidden");
+          return;
+        }
+
+        const openTargets = level2DeliveryTargets.filter((objective) => !objective.completed);
+        const destinationHint = openTargets.map((objective) => `marker ${objective.marker} at ${objective.platform.name}`).join(" or ");
+        const message = interactionPlatform === pickup
+          ? `Pickup only - deliver to ${destinationHint}`
+          : `Wrong platform - deliver to ${destinationHint}`;
         interactionPromptEl.textContent = message;
         interactionPromptEl.classList.remove("hidden");
         return;
@@ -251,7 +274,9 @@
       if (!passengerOnBoard && interactionPlatform === pickup) {
         const message = isLandingReady(pickup)
           ? `Press E to ${score > 0 ? "pick up the next passenger" : "pick up passenger"}`
-          : "Slow down to land, then press E";
+          : Math.hypot(taxi.vx, taxi.vy) >= landingSpeedLimit
+            ? `Slow down to land at ${pickup.name}, then press E`
+            : `Center over ${pickup.name}, then press E`;
         interactionPromptEl.textContent = message;
         interactionPromptEl.classList.remove("hidden");
         return;
@@ -260,8 +285,20 @@
       return;
     }
 
-    const inPickupZone = !passengerOnBoard && interactionPlatform === pickup;
-    if (!inPickupZone) {
+    if (passengerOnBoard && interactionPlatform) {
+      const message = interactionPlatform === destination
+        ? isLandingReady(destination)
+          ? `Land to deliver at ${destination.name}`
+          : Math.hypot(taxi.vx, taxi.vy) >= landingSpeedLimit
+            ? `Slow down to land at ${destination.name}`
+            : `Center over ${destination.name} to land`
+        : `Wrong platform - follow marker 2 to ${destination.name}`;
+      interactionPromptEl.textContent = message;
+      interactionPromptEl.classList.remove("hidden");
+      return;
+    }
+
+    if (passengerOnBoard || interactionPlatform !== pickup) {
       interactionPromptEl.classList.add("hidden");
       return;
     }
@@ -270,8 +307,8 @@
     const message = isLandingReady(pickup)
       ? "Press E to pick up passenger"
       : speed >= landingSpeedLimit
-        ? "Slow down to land, then press E"
-        : "Land on the platform, then press E";
+        ? `Slow down to land at ${pickup.name}, then press E`
+        : `Center over ${pickup.name}, then press E`;
     if (interactionPromptEl.textContent !== message) interactionPromptEl.textContent = message;
     interactionPromptEl.classList.remove("hidden");
   }
@@ -376,6 +413,8 @@
       : levelRoutes[currentLevel].destination;
     interactionPlatform = null;
     deliveryEffect = null;
+    landingFeedbackKey = null;
+    landingFeedbackUntil = 0;
     taxi.x = pickup.x + 39;
     taxi.y = pickup.y - 54;
     taxi.vx = 0;
@@ -455,8 +494,20 @@
     const nextPlatform = nearestDistance < platformInteractionRadius ? nearestPlatform : null;
     if (nextPlatform !== interactionPlatform) {
       interactionPlatform = nextPlatform;
+      landingFeedbackKey = null;
       updateObjectiveText();
     }
+  }
+
+  function getTaxiLocalPoint(pointX, pointY, x = taxi.x, y = taxi.y, angle = taxi.angle) {
+    const dx = pointX - x;
+    const dy = pointY - (y + taxiCollisionShape.centerYOffset);
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    return {
+      x: dx * cos + dy * sin,
+      y: -dx * sin + dy * cos
+    };
   }
 
   function approachPlatform(platform) {
@@ -468,40 +519,45 @@
     return true;
   }
 
-  function isLandingReady(platform) {
+  function isWithinLandingArea(platform) {
     const dx = taxi.x - platform.x;
     const dy = taxi.y + 13 - platform.y;
-    const distance = Math.hypot(dx, dy);
+    return Math.hypot(dx, dy) < landingRadius;
+  }
+
+  function isLandingReady(platform) {
     const speed = Math.hypot(taxi.vx, taxi.vy);
-    return distance < landingRadius && speed < landingSpeedLimit;
+    return isWithinLandingArea(platform) && speed < landingSpeedLimit;
+  }
+
+  function taxiOverlapsCircle(centerX, centerY, radius, x = taxi.x, y = taxi.y, angle = taxi.angle) {
+    const localPoint = getTaxiLocalPoint(centerX, centerY, x, y, angle);
+    const closestX = Math.max(-taxiCollisionShape.halfWidth, Math.min(taxiCollisionShape.halfWidth, localPoint.x));
+    const closestY = Math.max(-taxiCollisionShape.halfHeight, Math.min(taxiCollisionShape.halfHeight, localPoint.y));
+    return (localPoint.x - closestX) ** 2 + (localPoint.y - closestY) ** 2 < radius ** 2;
   }
 
   function taxiOverlapsStaticObstacle(obstacle, x = taxi.x, y = taxi.y, angle = taxi.angle) {
-    const taxiHalfWidth = 28;
-    const taxiHalfHeight = 13;
-    const centerX = x;
-    const centerY = y + 3;
-    const dx = obstacle.x - centerX;
-    const dy = obstacle.y - centerY;
+    const localPoint = getTaxiLocalPoint(obstacle.x, obstacle.y, x, y, angle);
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
-    const localX = dx * cos + dy * sin;
-    const localY = -dx * sin + dy * cos;
 
     if (obstacle.type === "rock") {
-      const closestX = Math.max(-taxiHalfWidth, Math.min(taxiHalfWidth, localX));
-      const closestY = Math.max(-taxiHalfHeight, Math.min(taxiHalfHeight, localY));
-      return (localX - closestX) ** 2 + (localY - closestY) ** 2 < obstacle.radius ** 2;
+      const closestX = Math.max(-taxiCollisionShape.halfWidth, Math.min(taxiCollisionShape.halfWidth, localPoint.x));
+      const closestY = Math.max(-taxiCollisionShape.halfHeight, Math.min(taxiCollisionShape.halfHeight, localPoint.y));
+      return (localPoint.x - closestX) ** 2 + (localPoint.y - closestY) ** 2 < obstacle.radius ** 2;
     }
 
     const obstacleHalfWidth = obstacle.width / 2;
     const obstacleHalfHeight = obstacle.height / 2;
-    const taxiOnLocalX = taxiHalfWidth + obstacleHalfWidth * Math.abs(cos) + obstacleHalfHeight * Math.abs(sin);
-    const taxiOnLocalY = taxiHalfHeight + obstacleHalfWidth * Math.abs(sin) + obstacleHalfHeight * Math.abs(cos);
-    if (Math.abs(localX) > taxiOnLocalX || Math.abs(localY) > taxiOnLocalY) return false;
+    const taxiOnLocalX = taxiCollisionShape.halfWidth + obstacleHalfWidth * Math.abs(cos) + obstacleHalfHeight * Math.abs(sin);
+    const taxiOnLocalY = taxiCollisionShape.halfHeight + obstacleHalfWidth * Math.abs(sin) + obstacleHalfHeight * Math.abs(cos);
+    if (Math.abs(localPoint.x) > taxiOnLocalX || Math.abs(localPoint.y) > taxiOnLocalY) return false;
 
-    const taxiOnWorldX = taxiHalfWidth * Math.abs(cos) + taxiHalfHeight * Math.abs(sin);
-    const taxiOnWorldY = taxiHalfWidth * Math.abs(sin) + taxiHalfHeight * Math.abs(cos);
+    const dx = obstacle.x - x;
+    const dy = obstacle.y - (y + taxiCollisionShape.centerYOffset);
+    const taxiOnWorldX = taxiCollisionShape.halfWidth * Math.abs(cos) + taxiCollisionShape.halfHeight * Math.abs(sin);
+    const taxiOnWorldY = taxiCollisionShape.halfWidth * Math.abs(sin) + taxiCollisionShape.halfHeight * Math.abs(cos);
     return Math.abs(dx) <= taxiOnWorldX + obstacleHalfWidth
       && Math.abs(dy) <= taxiOnWorldY + obstacleHalfHeight;
   }
@@ -551,7 +607,7 @@
     for (const obstacle of obstacles) {
       const ox = obstacle.x + Math.sin(worldTime * .0007 + obstacle.phase) * 7;
       const oy = obstacle.y + Math.cos(worldTime * .0008 + obstacle.phase) * 5;
-      if (Math.hypot(taxi.x - ox, taxi.y - oy) < obstacle.r + 15) {
+      if (taxiOverlapsCircle(ox, oy, obstacle.r)) {
         registerAirborneHazardHit("Bumpy clouds! Take it easy.");
         return;
       }
@@ -560,7 +616,7 @@
     if (currentLevel !== 2) return;
     for (const hazard of level2Hazards) {
       const position = getLevel2HazardPosition(hazard);
-      if (Math.hypot(taxi.x - position.x, taxi.y - position.y) < hazard.radius + 15) {
+      if (taxiOverlapsCircle(position.x, position.y, hazard.radius)) {
         registerAirborneHazardHit("Watch the moving hazards! Find a clear path.");
         return;
       }
@@ -568,12 +624,35 @@
   }
 
   function handleLanding() {
+    if (!passengerOnBoard || !interactionPlatform) return;
+
     const deliveryTarget = currentLevel === 2
       ? level2DeliveryTargets.find((target) => !target.completed && target.platform === interactionPlatform)
-      : { platform: destination };
-    if (!passengerOnBoard || !deliveryTarget || !approachPlatform(deliveryTarget.platform)) return;
+      : interactionPlatform === destination ? { platform: destination } : null;
+    const landingSpeed = Math.hypot(taxi.vx, taxi.vy);
+    if (!deliveryTarget) {
+      if (isWithinLandingArea(interactionPlatform) && landingSpeed < landingSpeedLimit) {
+        setLandingFeedback(
+          `wrong-platform:${interactionPlatform.name}`,
+          "Wrong platform!"
+        );
+      }
+      return;
+    }
+
+    if (!isLandingReady(deliveryTarget.platform)) {
+      if (isWithinLandingArea(deliveryTarget.platform) && landingSpeed >= landingSpeedLimit) {
+        setLandingFeedback(
+          `hard-landing:${deliveryTarget.platform.name}`,
+          "Too fast! Slow down to land."
+        );
+      }
+      return;
+    }
+    if (!approachPlatform(deliveryTarget.platform)) return;
 
     const deliveredPlatform = deliveryTarget.platform;
+    landingFeedbackKey = null;
     destination = deliveredPlatform;
     if (currentLevel === 2) deliveryTarget.completed = true;
     deliveryEffect = {
@@ -1381,12 +1460,12 @@
     ctx.font = "700 13px 'DM Sans', sans-serif";
     const width = ctx.measureText(toast).width + 30;
     ctx.fillStyle = "rgba(255,255,255,.91)";
-    roundRect(ctx, 480 - width / 2, 23, width, 34, 12);
+    roundRect(ctx, 480 - width / 2, 54, width, 34, 12);
     ctx.fill();
     ctx.fillStyle = "#42647a";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(toast, 480, 40);
+    ctx.fillText(toast, 480, 71);
     ctx.restore();
   }
 
