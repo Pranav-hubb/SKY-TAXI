@@ -10,7 +10,7 @@ Open `index.html` in a modern browser. No install, build step, or network connec
 - Hold **Space** for a gentle boost.
 - Slow down in the marked pickup zone and press **E** when the prompt appears to board.
 - Press **P** to pause.
-- Deliver two passengers before the two-minute flight timer runs out to win.
+- Level 1 has two steps: pick up one passenger at Lemon Drop, then deliver them to Cloudberry before the two-minute timer runs out.
 - The footer identifies nearby platform interaction zones and returns to the route objective when you leave. Land slowly in the gold drop-off zone to deliver your passenger.
 - On touch screens, use the on-screen arrow buttons.
 

@@ -50,6 +50,12 @@ h1 span { color: #55bda7; }
 .overlay-card .eyebrow { margin-bottom: 7px; color: #65bda7; }
 .overlay-card h2 { margin: 0; color: #294c65; font-family: Nunito, sans-serif; font-size: 27px; font-weight: 900; letter-spacing: -.7px; line-height: 1.05; }
 .overlay-copy { max-width: 286px; margin: 10px auto 15px; color: #8094a4; font-size: 12px; line-height: 1.55; }
+.tutorial-steps { display: grid; gap: 8px; margin: 0 0 15px; padding: 0; list-style: none; text-align: left; }
+.tutorial-steps li { display: flex; align-items: flex-start; gap: 9px; color: #6f8796; font-size: 11px; line-height: 1.45; }
+.tutorial-steps li > span { display: grid; width: 20px; height: 20px; flex: 0 0 20px; place-items: center; border-radius: 7px; background: #e9f8f2; color: #52b79b; font-size: 10px; font-weight: 900; }
+.tutorial-steps li:nth-child(2) > span { background: #fff4e5; color: #d7a54f; }
+.tutorial-steps strong { color: #486477; }
+.tutorial-steps kbd { min-width: 19px; height: 19px; vertical-align: middle; }
 .primary-button { min-width: 152px; padding: 11px 16px; border: 0; border-radius: 10px; background: #58c4a9; box-shadow: 0 5px 12px rgba(73,186,157,.23); color: white; font-size: 12px; font-weight: 800; cursor: pointer; transition: transform .16s ease, background .16s ease; }
 .primary-button span { margin-left: 9px; font-size: 16px; vertical-align: -1px; }
 .primary-button:hover { transform: translateY(-2px); background: #44b798; }
@@ -123,7 +129,7 @@ kbd { display: inline-grid; min-width: 20px; height: 20px; place-items: center; 
 .key-group { display: flex; width: 90px; gap: 3px; }
 .wide-key { min-width: 49px; height: 19px; font-size: 8px; }
 .easy-note { display: flex; gap: 7px; margin-top: 13px; padding: 9px; border-radius: 8px; background: #f5fafb; color: #8a9faa; font-size: 8px; line-height: 1.45; }
-.easy-note span { color: #77bfd0; font-size: 13px; line-height: 10px; }
+.easy-note > span:first-child { flex: 0 0 auto; color: #77bfd0; font-size: 13px; line-height: 10px; }
 .lives-row { display: flex; align-items: center; justify-content: space-between; padding: 12px 17px; border-top: 1px solid #edf2f4; color: #93a6af; font-size: 8px; font-weight: 800; letter-spacing: .8px; }
 .hearts { display: flex; gap: 4px; color: #f0a3a0; font-size: 12px; }
 .hearts .empty { color: #e8edef; }
@@ -176,6 +182,26 @@ kbd { display: inline-grid; min-width: 20px; height: 20px; place-items: center; 
   .touch-mid { grid-template-columns: 35px 35px; gap: 3px; }
   .interaction-prompt { top: 39px; left: 8px; padding: 6px 8px; font-size: 9px; }
   .page-footer { font-size: 8px; }
+  #start-overlay .overlay-card { padding: 8px 14px 7px; }
+  #start-overlay .overlay-icon { width: 30px; height: 30px; margin-bottom: 3px; font-size: 17px; }
+  #start-overlay .eyebrow { margin-bottom: 3px; font-size: 8px; }
+  #start-overlay .overlay-card h2 { font-size: 18px; line-height: 1; }
+  #start-overlay .overlay-copy, #start-overlay .tiny-note { display: none; }
+  #start-overlay .tutorial-steps { gap: 4px; margin: 6px 0 7px; }
+  #start-overlay .tutorial-steps li { gap: 6px; font-size: 9px; line-height: 1.2; }
+  #start-overlay .tutorial-steps li > span { width: 16px; height: 16px; flex-basis: 16px; font-size: 9px; }
+  #start-overlay .tutorial-steps kbd { min-width: 16px; height: 16px; }
+  #start-overlay .primary-button { min-width: 126px; padding: 7px 11px; font-size: 10px; }
+}
+@media (max-width: 360px) {
+  #start-overlay .overlay-card { padding: 6px 10px; }
+  #start-overlay .overlay-icon { display: none; }
+  #start-overlay .eyebrow { margin-bottom: 2px; font-size: 7px; }
+  #start-overlay .overlay-card h2 { font-size: 16px; }
+  #start-overlay .tutorial-steps { gap: 3px; margin: 4px 0 5px; }
+  #start-overlay .tutorial-steps li { font-size: 8px; }
+  #start-overlay .tutorial-steps li > span { width: 14px; height: 14px; flex-basis: 14px; font-size: 8px; }
+  #start-overlay .primary-button { min-width: 116px; padding: 5px 9px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

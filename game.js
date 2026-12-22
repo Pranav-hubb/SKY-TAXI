@@ -7,7 +7,7 @@
   const landingSpeedLimit = 1.28;
   const deliveryAnimationDuration = 1050;
   const flightDuration = 120000;
-  const requiredDeliveries = 2;
+  const requiredDeliveries = 1;
   const GAME_STATE = Object.freeze({
     READY: "ready",
     PLAYING: "playing",
@@ -25,6 +25,7 @@
   const $ = (selector) => document.querySelector(selector);
   const scoreEl = $("#score");
   const scoreCaptionEl = $("#score-caption");
+  const tutorialTipEl = $("#tutorial-tip");
   const remainingTimeEl = $("#remaining-time");
   const timerCardEl = $("#timer-card");
   const heartsEl = $("#hearts");
@@ -67,9 +68,9 @@
     { x: 448, y: 113, r: 17, phase: 3.2, type: "cloud", color: "#fff" }
   ];
   const staticObstacles = [
-    { type: "rock", x: 390, y: 156, radius: 25 },
-    { type: "suspended", x: 700, y: 215, width: 68, height: 50 },
-    { type: "barrier", x: 230, y: 325, width: 64, height: 14 }
+    { type: "barrier", x: 260, y: 348, width: 64, height: 14 },
+    { type: "rock", x: 445, y: 350, radius: 25 },
+    { type: "suspended", x: 645, y: 350, width: 68, height: 50 }
   ];
   let state = GAME_STATE.READY;
   let passengerOnBoard = false;
@@ -114,7 +115,7 @@
 
   function updateObjectiveText() {
     if (state === GAME_STATE.WON) {
-      objectiveEl.textContent = "All passenger deliveries complete";
+      objectiveEl.textContent = `Level 1 complete - delivered to ${destination.name}`;
       return;
     }
     if (state === GAME_STATE.LOST) {
@@ -168,15 +169,15 @@
     pickupNameEl.textContent = pickup.name;
     destinationNameEl.textContent = destination.name;
     scoreEl.textContent = String(score);
-    scoreCaptionEl.textContent = `${score} of ${requiredDeliveries} deliveries complete`;
+    scoreCaptionEl.textContent = `${score} of ${requiredDeliveries} passenger ${requiredDeliveries === 1 ? "delivery" : "deliveries"} complete`;
     const level = flightWon ? Math.max(1, routeIndex) : routeIndex + 1;
     $("#route-number").textContent = `LEVEL ${String(level).padStart(2, "0")}`;
     pickupStateEl.textContent = flightWon ? "DONE" : passengerOnBoard ? "ON BOARD" : "WAITING";
     pickupStateEl.classList.toggle("destination-state", passengerOnBoard);
     destinationStateEl.textContent = flightWon ? "DONE" : passengerOnBoard ? "DROP OFF" : "NEXT";
-    passengerCardEl.querySelector("small").textContent = flightWon ? "All passengers delivered!" : passengerOnBoard ? "Enjoying the ride!" : "Ready when you are";
+    passengerCardEl.querySelector("small").textContent = flightWon ? "Passenger delivered!" : passengerOnBoard ? "Enjoying the ride!" : "Ready when you are";
     passengerCardEl.querySelector(".passenger-heart").textContent = passengerOnBoard || flightWon ? "♥" : "♡";
-    progressCaptionEl.textContent = flightWon ? "All deliveries complete" : passengerOnBoard ? "En route to drop-off" : "Pickup needed";
+    progressCaptionEl.textContent = flightWon ? "Delivery complete" : passengerOnBoard ? "En route to drop-off" : "Pickup needed";
     progressFillEl.style.width = flightWon ? "100%" : passengerOnBoard ? "50%" : "0%";
     progressTrackEl.setAttribute("aria-valuenow", flightWon ? "2" : passengerOnBoard ? "1" : "0");
     progressTrackEl.setAttribute("aria-valuetext", flightWon ? "All delivery objectives complete" : passengerOnBoard ? "Passenger aboard; deliver passenger" : "Pickup passenger");
@@ -184,6 +185,11 @@
     pickupStepEl.classList.toggle("is-complete", flightWon || passengerOnBoard);
     deliveryStepEl.classList.toggle("is-current", !flightWon && passengerOnBoard);
     deliveryStepEl.classList.toggle("is-complete", flightWon);
+    tutorialTipEl.textContent = flightWon
+      ? "Level 1 complete! You picked up and delivered your passenger."
+      : passengerOnBoard
+        ? `Step 2 of 2: Follow marker 2 to ${destination.name}. Fly above the obstacles, then land slowly to deliver.`
+        : `Step 1 of 2: Land at ${pickup.name} and press E to board. Steer with arrows or WASD.`;
     updateTimerUI();
     updateObjectiveText();
     $("#canvas-hint").innerHTML = '<span class="hint-key">SPACE</span> gentle boost';
@@ -236,14 +242,15 @@
 
     const won = outcome === GAME_STATE.WON;
     transitionTo(outcome);
+    const passengerLabel = requiredDeliveries === 1 ? "passenger" : "passengers";
     $("#end-icon").textContent = won ? "🌤️" : reason === "time" ? "⏱️" : "🛟";
     $("#end-eyebrow").textContent = won ? "NICE FLYING" : reason === "time" ? "TIME’S UP" : "TIME FOR A SOFT LANDING";
     $("#end-title").textContent = won ? "A lovely trip!" : reason === "time" ? "Your flight time ran out." : "Let’s try that again.";
     $("#end-copy").textContent = won
-      ? `You completed all ${requiredDeliveries} passenger deliveries with ${score} stars.`
+      ? `You completed Level 1 and delivered your passenger with ${score} star.`
       : reason === "time"
-        ? `You completed ${score} of ${requiredDeliveries} deliveries. Fly again to beat the clock.`
-        : `You completed ${score} of ${requiredDeliveries} deliveries. Your passengers are safe and sound.`;
+        ? `You delivered ${score} of ${requiredDeliveries} ${passengerLabel}. Fly again to complete the route.`
+        : `You delivered ${score} of ${requiredDeliveries} ${passengerLabel}. Your passenger is safe and sound.`;
     updateRouteUI();
   }
 
@@ -718,16 +725,17 @@
       ctx.stroke();
       ctx.setLineDash([]);
     }
-    if (activePlatform) {
+    if (platform === pickup || platform === destination) {
+      const isPickup = platform === pickup;
       ctx.fillStyle = "#fff";
       ctx.beginPath();
       ctx.arc(x, y - 25 * scale, 11 * scale, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = passengerOnBoard ? "#e4ae52" : "#51b999";
+      ctx.fillStyle = isPickup ? "#51b999" : "#e4ae52";
       ctx.font = `bold ${11 * scale}px "DM Sans", sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(passengerOnBoard ? "↓" : "↑", x, y - 25 * scale);
+      ctx.fillText(state === GAME_STATE.WON ? "✓" : isPickup ? (passengerOnBoard ? "✓" : "1") : "2", x, y - 25 * scale);
     }
     ctx.fillStyle = "#59786f";
     ctx.font = `600 ${9 * scale}px "DM Sans", sans-serif`;

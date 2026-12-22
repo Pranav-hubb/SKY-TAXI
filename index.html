@@ -35,10 +35,14 @@
             <div class="screen-overlay" id="start-overlay">
               <div class="overlay-card">
                 <div class="overlay-icon" aria-hidden="true">🚕</div>
-                <p class="eyebrow">YOUR FIRST FLIGHT</p>
-                <h2>Cloud nine<br>is just a ride away.</h2>
-                <p class="overlay-copy">Pick up a passenger, dodge the puffy clouds, and land on their sunny destination.</p>
-                <button class="primary-button" id="start-button" type="button">Let’s fly <span aria-hidden="true">↗</span></button>
+                <p class="eyebrow">LEVEL 1 · FIRST FARE</p>
+                <h2>One passenger.<br>One happy landing.</h2>
+                <p class="overlay-copy">Learn the two-step route. Steer with the arrow keys or WASD, and fly above the static obstacles between the islands.</p>
+                <ol class="tutorial-steps">
+                  <li><span>1</span><div>Land at <strong>Lemon Drop</strong>, then press <kbd>E</kbd> to pick up.</div></li>
+                  <li><span>2</span><div>Follow marker <strong>2</strong> to <strong>Cloudberry</strong>. Land slowly to deliver.</div></li>
+                </ol>
+                <button class="primary-button" id="start-button" type="button">Start Level 1 <span aria-hidden="true">↗</span></button>
                 <p class="tiny-note">No rush. Just enjoy the view.</p>
               </div>
             </div>
@@ -89,10 +93,10 @@
                 <div class="timer-value" id="remaining-time" role="timer" aria-label="2 minutes remaining" aria-live="off">02:00</div>
               </div>
             </div>
-            <div class="score-caption" id="score-caption">0 of 2 deliveries complete</div>
+            <div class="score-caption" id="score-caption">0 of 1 passenger delivery complete</div>
           </div>
           <div class="route-card">
-            <div class="section-title">TODAY’S ROUTE <span class="route-line"></span></div>
+            <div class="section-title">TWO-STEP ROUTE <span class="route-line"></span></div>
             <div class="route-stop">
               <div class="stop-marker pickup-marker"><span></span></div>
               <div class="stop-info"><span class="stop-label">PICK UP</span><strong id="pickup-name">Lemon Drop</strong></div>
@@ -129,7 +133,7 @@
             <div class="control-row"><kbd class="wide-key">SPACE</kbd><span>Gentle boost</span></div>
             <div class="control-row"><kbd class="wide-key">E</kbd><span>Pick up passenger</span></div>
             <div class="control-row"><kbd class="wide-key">P</kbd><span>Pause for a breather</span></div>
-            <div class="easy-note"><span aria-hidden="true">☁</span> Slow down and land on the marked platform. Press E to pick up your passenger.</div>
+            <div class="easy-note"><span aria-hidden="true">☁</span><span id="tutorial-tip">Step 1 of 2: Land at Lemon Drop and press E to board. Steer with arrows or WASD.</span></div>
           </div>
           <div class="lives-row">
             <span>FLIGHT COMFORT</span>
