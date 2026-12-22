@@ -6,6 +6,7 @@
   const landingRadius = 41;
   const landingSpeedLimit = 1.28;
   const taxiCollisionShape = { halfWidth: 28, halfHeight: 16, centerYOffset: 2 };
+  const taxiLandingPointOffsetY = taxiCollisionShape.centerYOffset + taxiCollisionShape.halfHeight;
   const deliveryAnimationDuration = 1050;
   const levelFlightDurations = Object.freeze({ 1: 120000, 2: 180000 });
   const standardMaxSpeed = 2.75;
@@ -488,7 +489,7 @@
     let nearestPlatform = null;
     let nearestDistance = Infinity;
     for (const platform of platforms) {
-      const distance = Math.hypot(taxi.x - platform.x, taxi.y + 13 - platform.y);
+      const distance = Math.hypot(taxi.x - platform.x, taxi.y + taxiLandingPointOffsetY - platform.y);
       if (distance < nearestDistance) {
         nearestDistance = distance;
         nearestPlatform = platform;
@@ -525,7 +526,7 @@
 
   function isWithinLandingArea(platform) {
     const dx = taxi.x - platform.x;
-    const dy = taxi.y + 13 - platform.y;
+    const dy = taxi.y + taxiLandingPointOffsetY - platform.y;
     return Math.hypot(dx, dy) < landingRadius;
   }
 
@@ -1443,7 +1444,7 @@
 
   function drawLandingLine() {
     const target = passengerOnBoard ? destination : pickup;
-    const distance = Math.hypot(taxi.x - target.x, taxi.y + 13 - target.y);
+    const distance = Math.hypot(taxi.x - target.x, taxi.y + taxiLandingPointOffsetY - target.y);
     if (distance < 104) {
       const progress = Math.max(0, Math.min(1, (104 - distance) / 63));
       ctx.save();
