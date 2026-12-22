@@ -1,7 +1,7 @@
 (() => {
   const canvas = document.querySelector("#game-canvas");
   const ctx = canvas.getContext("2d");
-  const playBounds = { left: 30, top: 30, right: 930, bottom: 510 };
+  const playBounds = { left: 34, top: 34, right: 926, bottom: 506 };
   const $ = (selector) => document.querySelector(selector);
   const scoreEl = $("#score");
   const heartsEl = $("#hearts");
@@ -439,7 +439,7 @@
     ctx.stroke();
     ctx.save();
     ctx.translate(Math.sin(worldTime * .025) * 1.4, -23);
-    ctx.rotate(Math.sin(worldTime * .03) * .2);
+    ctx.rotate(worldTime * .004);
     ctx.fillStyle = "rgba(255,255,255,.8)";
     ctx.beginPath();
     ctx.ellipse(0, 0, 27, 2.2, 0, 0, Math.PI * 2);
@@ -461,6 +461,14 @@
     ctx.lineTo(-19, 14);
     ctx.quadraticCurveTo(-28, 14, -27, 6);
     ctx.fill();
+    roundRect(ctx, -16, -14, 12, 7, 2);
+    ctx.fillStyle = "#58c4a9";
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.font = "700 5px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("T", -10, -10.5);
     ctx.fillStyle = "#fff7e2";
     ctx.beginPath();
     ctx.moveTo(-15, -6);
@@ -474,9 +482,26 @@
     ctx.moveTo(1, -6); ctx.lineTo(10, -6);
     ctx.quadraticCurveTo(17, -5, 20, 3);
     ctx.lineTo(1, 3); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(110,132,132,.72)";
+    ctx.lineWidth = .8;
+    ctx.beginPath();
+    ctx.moveTo(-1, -5); ctx.lineTo(-1, 8);
+    ctx.stroke();
+    for (let index = 0; index < 6; index++) {
+      ctx.fillStyle = index % 2 === 0 ? "#fff7e2" : "#d99b42";
+      ctx.fillRect(-10 + index * 4, 5, 4, 3);
+    }
     ctx.fillStyle = "#e5a944";
     ctx.fillRect(-18, 9, 8, 3);
     ctx.fillRect(13, 9, 8, 3);
+    ctx.fillStyle = "#fff1b7";
+    ctx.beginPath();
+    ctx.arc(25, 6, 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#e9897e";
+    ctx.beginPath();
+    ctx.arc(-25, 6, 1.8, 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = "#55768a";
     for (const wheelX of [-17, 16]) {
       ctx.beginPath();
@@ -488,7 +513,28 @@
       ctx.fill();
       ctx.fillStyle = "#55768a";
     }
-    if (passengerOnBoard) drawPassenger(5, -2);
+    if (passengerOnBoard) {
+      drawPassenger(5, -2);
+      const pulse = 1 + Math.sin(worldTime * .008) * .08;
+      ctx.save();
+      ctx.translate(22, -15);
+      ctx.scale(pulse, pulse);
+      ctx.fillStyle = "#55bda7";
+      ctx.beginPath();
+      ctx.arc(0, 0, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = "#fff";
+      ctx.beginPath();
+      ctx.arc(0, -2, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, 4, 3.5, Math.PI, 0);
+      ctx.fill();
+      ctx.restore();
+    }
     ctx.restore();
   }
 
